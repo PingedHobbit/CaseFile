@@ -13,6 +13,25 @@ npm run dev          # http://localhost:3100
 
 Admin is at `/admin` (credentials in `.env`, default `admin` / `changeme123`).
 
+## Raspberry Pi (Docker)
+
+Same setup as ChronoCast: a multi-stage build with Next.js standalone output. The image bundles `prisma/dev.db`, so run `npm run db:seed` before building if you want the sample cases. On first start that database is copied into a persistent volume, and redeploys keep it.
+
+Build the ARM64 image on your Mac and copy it to the Pi:
+
+```bash
+docker buildx build --platform linux/arm64 -t casefile:latest --load .
+docker save casefile:latest | ssh pi@<pi-ip> docker load
+```
+
+First time only: on the Pi, create `~/casefile` containing `docker-compose.yml` and a `.env` with `JWT_SECRET` (`openssl rand -hex 32`), `ADMIN_PASSWORD`, and optionally `CHATLLM_API_KEY`. The container refuses to start without the first two. Then:
+
+```bash
+ssh pi@<pi-ip> "cd ~/casefile && docker compose up -d"
+```
+
+It listens on port **3002** (ChronoCast uses 3001). Point a Cloudflare Tunnel hostname at `http://localhost:3002`. To change the case-number start date, pass `--build-arg NEXT_PUBLIC_LAUNCH_DATE=YYYY-MM-DD` when building.
+
 ## How it fits together
 
 - **Stack:** Next.js 14 (App Router), Tailwind, Framer Motion, Prisma + SQLite, jose JWT for admin auth. Same setup as ChronoCast.

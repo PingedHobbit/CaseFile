@@ -1,0 +1,25 @@
+services:
+  casefile:
+    image: casefile:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3002:3000" # ChronoCast uses 3001 on the Pi
+    environment:
+      DATABASE_URL: "file:/data/casefile.db"
+      JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET in .env}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}"
+      CHATLLM_API_KEY: "${CHATLLM_API_KEY:-}"
+      CHATLLM_BASE_URL: "${CHATLLM_BASE_URL:-https://routellm.abacus.ai/v1}"
+      CHATLLM_MODEL: "${CHATLLM_MODEL:-route-llm}"
+    volumes:
+      - db:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  db:
