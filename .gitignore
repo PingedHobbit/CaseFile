@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# Next.js build output
+.next/
+
+# environment variables — never commit
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+
+# editor
+.vscode/
+prisma/*.db
+prisma/*.db-journal
+tsconfig.tsbuildinfo

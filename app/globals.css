@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { -webkit-tap-highlight-color: transparent; }
+
+body {
+  background-color: #1b1815;
+  background-image: radial-gradient(ellipse at top, rgba(216, 189, 133, 0.07), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Faint ruled lines, like a notebook page */
+.ruled {
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(91, 79, 65, 0.12) 27px, rgba(91, 79, 65, 0.12) 28px);
+}
+
+.stamp {
+  border: 3px solid currentColor;
+  border-radius: 4px;
+  padding: 0.15em 0.6em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  mix-blend-mode: multiply;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
