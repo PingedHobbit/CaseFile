@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { Gavel, HelpCircle, Loader2 } from "lucide-react";
 import type { PublicCase } from "@/lib/case-schema";
 import { ACTIONS_PER_DAY } from "@/lib/case-schema";
@@ -225,7 +225,7 @@ export function Game() {
                 setAccusing(true);
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
-              disabled={play.revealed.length === 0}
+              disabled={play.revealed.length === 0 || pendingLead !== null}
               className="flex w-full items-center justify-center gap-2 rounded-sm bg-stamp px-4 py-3 font-medium text-paper transition-colors hover:bg-stamp-dark disabled:bg-desk-raised disabled:text-paper/40"
             >
               <Gavel className="h-4 w-4" />
@@ -278,9 +278,8 @@ function ActionPips({ left, used }: { left: number; used: number }) {
   return (
     <div className="flex items-center gap-1.5" aria-label={`${left} leads left`}>
       {Array.from({ length: ACTIONS_PER_DAY }, (_, i) => (
-        <motion.span
+        <span
           key={i}
-          layout
           className={`h-2.5 w-2.5 rounded-full border ${
             i < used ? "border-paper/30 bg-transparent" : i < used + left ? "border-manila bg-manila" : "border-paper/20"
           }`}

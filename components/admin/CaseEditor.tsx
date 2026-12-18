@@ -6,15 +6,9 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Loader2, Plus, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { emptyCase, LEAD_KINDS, MAX_LEADS, validateCase, type CaseData, type Lead, type Suspect } from "@/lib/case-schema";
 import { getCaseNumber } from "@/lib/utils";
+import type { SolvabilityCheck } from "@/lib/ai";
 
 const THEME_IDEAS = ["Village fête", "Art heist", "Ski lodge", "Ocean liner", "Country house", "Theatre opening night", "Antiques auction", "Night train", "Seaside hotel", "University library"];
-
-interface Check {
-  suspectId: string;
-  certain: boolean;
-  reasoning: string;
-  matches: boolean;
-}
 
 export function CaseEditor({ date }: { date: string }) {
   const router = useRouter();
@@ -25,7 +19,7 @@ export function CaseEditor({ date }: { date: string }) {
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [aiTheme, setAiTheme] = useState("");
   const [aiNotes, setAiNotes] = useState("");
-  const [check, setCheck] = useState<Check | null>(null);
+  const [check, setCheck] = useState<SolvabilityCheck | null>(null);
 
   useEffect(() => {
     fetch(`/api/admin/cases?date=${date}`).then(async (r) => {

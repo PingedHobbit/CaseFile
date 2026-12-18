@@ -1,5 +1,3 @@
-"use client";
-
 export interface RevealedLead {
   leadId: string;
   result: string;

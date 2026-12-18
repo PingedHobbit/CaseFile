@@ -1,9 +1,14 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
-const SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET ?? "fallback-dev-secret-change-in-production"
-);
+const isProd = process.env.NODE_ENV === "production";
+
+// Read lazily so `next build` works without secrets; fail closed at runtime.
+function secret() {
+  const value = process.env.JWT_SECRET ?? (isProd ? undefined : "dev-only-secret");
+  if (!value) throw new Error("JWT_SECRET must be set in production.");
+  return new TextEncoder().encode(value);
+}
 
 const COOKIE_NAME = "casefile_admin";
 const EXPIRY = "24h";
@@ -13,12 +18,12 @@ export async function signToken(payload: Record<string, unknown>) {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(EXPIRY)
-    .sign(SECRET);
+    .sign(secret());
 }
 
 export async function verifyToken(token: string) {
   try {
-    const { payload } = await jwtVerify(token, SECRET);
+    const { payload } = await jwtVerify(token, secret());
     return payload;
   } catch {
     return null;
@@ -36,10 +41,9 @@ export function validateAdminCredentials(
   username: string,
   password: string
 ): boolean {
-  return (
-    username === (process.env.ADMIN_USERNAME ?? "admin") &&
-    password === (process.env.ADMIN_PASSWORD ?? "changeme123")
-  );
+  const expected = process.env.ADMIN_PASSWORD ?? (isProd ? undefined : "changeme123");
+  if (!expected) return false; // no default password in production
+  return username === (process.env.ADMIN_USERNAME ?? "admin") && password === expected;
 }
 
 export { COOKIE_NAME };

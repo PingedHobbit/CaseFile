@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { loadPlayableCase } from "@/lib/cases";
 
 // POST /api/case/lead { date, leadId } — reveals one lead's result.
-// The four-action limit is enforced by the client, like ChronoCast's guesses;
-// the culprit itself is only revealed by /api/case/accuse.
+// The culprit itself is only revealed by /api/case/accuse.
+// shortcut: the four-lead limit is client-side, so a script can read every lead; add a signed per-player play token if cheating shows up.
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const c = await loadPlayableCase(body?.date);
