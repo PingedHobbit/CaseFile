@@ -15,22 +15,28 @@ Admin is at `/admin` (credentials in `.env`, default `admin` / `changeme123`).
 
 ## Raspberry Pi (Docker)
 
-Same setup as ChronoCast: a multi-stage build with Next.js standalone output. The image bundles `prisma/dev.db`, so run `npm run db:seed` before building if you want the sample cases. On first start that database is copied into a persistent volume, and redeploys keep it.
+Same setup as ChronoCast: push to GitHub, pull on the Pi, and build the container there. The build bundles `prisma/dev.db`, which is committed so the Pi gets the starting cases. On first start it's copied into a persistent volume, and later rebuilds keep the live database.
 
-Build the ARM64 image on your Mac and copy it to the Pi:
-
-```bash
-docker buildx build --platform linux/arm64 -t casefile:latest --load .
-docker save casefile:latest | ssh pi@<pi-ip> docker load
-```
-
-First time only: on the Pi, create `~/casefile` containing `docker-compose.yml` and a `.env` with `JWT_SECRET` (`openssl rand -hex 32`), `ADMIN_PASSWORD`, and optionally `CHATLLM_API_KEY`. The container refuses to start without the first two. Then:
+First time, on the Pi:
 
 ```bash
-ssh pi@<pi-ip> "cd ~/casefile && docker compose up -d"
+git clone https://github.com/PingedHobbit/CaseFile.git ~/casefile
+cd ~/casefile
+cat > .env <<EOF
+JWT_SECRET=$(openssl rand -hex 32)
+ADMIN_PASSWORD=choose-a-strong-password
+CHATLLM_API_KEY=
+EOF
+docker compose up -d --build
 ```
 
-It listens on port **3002** (ChronoCast uses 3001). Point a Cloudflare Tunnel hostname at `http://localhost:3002`. To change the case-number start date, pass `--build-arg NEXT_PUBLIC_LAUNCH_DATE=YYYY-MM-DD` when building.
+Updates:
+
+```bash
+cd ~/casefile && git pull && docker compose up -d --build
+```
+
+The container refuses to start without `JWT_SECRET` and `ADMIN_PASSWORD`. It listens on port **3002** (ChronoCast uses 3001), so point a Cloudflare Tunnel hostname at `http://localhost:3002`. To change the case-number start date, set `NEXT_PUBLIC_LAUNCH_DATE` under `build: args:` in `docker-compose.yml`.
 
 ## How it fits together
 
