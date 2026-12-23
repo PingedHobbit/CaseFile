@@ -1,7 +1,8 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { emptyCase, validateCase, type CaseData } from "../lib/case-schema";
-import { loadStats, recordResult } from "../lib/storage";
+import { emptyCase, parseCaseData, rating, statementLines, validateCase, type CaseData } from "../lib/case-schema";
+import { weekSunday } from "../lib/utils";
+import { loadPlayState, loadStats, recordResult } from "../lib/storage";
 
 // Minimal in-memory localStorage for the storage helpers.
 const store = new Map<string, string>();
@@ -35,6 +36,10 @@ function playable(): CaseData {
   c.briefing = "B";
   c.leads = c.leads.map((l) => ({ ...l, label: "L", result: "R" }));
   c.keyLeadIds = ["lead1", "lead2"];
+  c.motive = "M";
+  c.decoyMotives = ["D1", "D2"];
+  c.suspects[0].statement = "I was home. I saw nobody!";
+  c.contradictions = [{ suspectId: "suspect1", line: "I saw nobody!", leadId: "lead3" }];
   return c;
 }
 
@@ -51,4 +56,45 @@ test("rule breaks are reported", () => {
   assert.match(problems, /Culprit must be one of the suspects/);
   assert.match(problems, /Needs 8-10 leads/);
   assert.match(problems, /Mark 1-3 key leads/);
+});
+
+test("broken motives and contradictions are reported", () => {
+  const c = playable();
+  c.decoyMotives = ["M", "D2"]; // same as the real one
+  c.contradictions = [{ suspectId: "suspect1", line: "Not in the statement.", leadId: "gone" }];
+  const problems = validateCase(c).join(" ");
+  assert.match(problems, /decoy motives/);
+  assert.match(problems, /not a sentence/);
+  assert.match(problems, /needs a lead that disproves it/);
+});
+
+test("statements split into sentences", () => {
+  assert.deepEqual(statementLines("I was home. Really? 'Quite sure!' No full stop"), [
+    "I was home.",
+    "Really?",
+    "'Quite sure!'",
+    "No full stop",
+  ]);
+  assert.deepEqual(statementLines(""), []);
+});
+
+test("the wrong motive costs one rank", () => {
+  assert.equal(rating(true, 1, true), "Mastermind");
+  assert.equal(rating(true, 1, false), "Sharp-eyed");
+  assert.equal(rating(true, 4, false), "Case closed");
+  assert.equal(rating(true, 2), "Sharp-eyed"); // cases without a motive question
+  assert.equal(rating(false, 1), "Cold case");
+});
+
+test("cases and progress saved before these features still load", () => {
+  const { decoyMotives, contradictions, weeklyClue, ...old } = playable();
+  assert.deepEqual(parseCaseData(JSON.stringify(old)).contradictions, []);
+  store.set("casefile:2026-12-01", JSON.stringify({ revealed: [], verdict: null }));
+  assert.deepEqual(loadPlayState("2026-12-01").marks, {});
+});
+
+test("a week ends on its Sunday", () => {
+  assert.equal(weekSunday("2026-12-14"), "2026-12-20"); // Monday
+  assert.equal(weekSunday("2026-12-20"), "2026-12-20"); // Sunday
+  assert.equal(weekSunday("2026-12-21"), "2026-12-27");
 });

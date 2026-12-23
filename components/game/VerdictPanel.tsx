@@ -1,33 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Check, Share2 } from "lucide-react";
-import { ACTIONS_PER_DAY, type PublicCase } from "@/lib/case-schema";
-import { loadStats, type Stats, type Verdict } from "@/lib/storage";
-
-const RATINGS = ["", "Mastermind", "Sharp-eyed", "Solid work", "Case closed"];
-
-export function rating(correct: boolean, leadsUsed: number) {
-  return correct ? RATINGS[Math.min(Math.max(leadsUsed, 1), 4)] : "Cold case";
-}
+import { ACTIONS_PER_DAY, rating, type PublicCase } from "@/lib/case-schema";
+import { loadStats, type Verdict } from "@/lib/storage";
 
 interface Props {
   data: PublicCase;
   verdict: Verdict;
   leadsUsed: number;
-  stats: Stats | null;
+  liesCaught: number;
+  isDaily: boolean;
   suspectName: Record<string, string>;
 }
 
-export function VerdictPanel({ data, verdict, leadsUsed, stats, suspectName }: Props) {
+export function VerdictPanel({ data, verdict, leadsUsed, liesCaught, isDaily, suspectName }: Props) {
   const [copied, setCopied] = useState(false);
-  const s = stats ?? loadStats();
-  const title = rating(verdict.correct, leadsUsed);
+  const [crowd, setCrowd] = useState<Record<string, number> | null>(null);
+  const s = loadStats();
+  const title = rating(verdict.correct, leadsUsed, verdict.motiveCorrect);
+  const lies = verdict.contradictions?.length ?? 0;
+
+  useEffect(() => {
+    fetch(`/api/case/crowd?date=${data.date}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setCrowd)
+      .catch(() => {});
+  }, [data.date]);
 
   const share = async () => {
     const pips = "🔎".repeat(leadsUsed) + "⬛".repeat(ACTIONS_PER_DAY - leadsUsed);
-    const text = `Case File No. ${String(data.number).padStart(3, "0")} 🗂️\n${pips} ${verdict.correct ? "✅" : "❌"} ${title}\n${window.location.origin}`;
+    const text = `Case File No. ${String(data.number).padStart(3, "0")} 🗂️\n${pips} ${verdict.correct ? "✅" : "❌"} ${title}${verdict.motiveCorrect ? " · 🎭 motive" : ""}${liesCaught ? ` · 🤥 ${liesCaught}/${lies} lies` : ""}\n${window.location.origin}`;
     try {
       if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) {
         await navigator.share({ text });
@@ -57,10 +62,13 @@ export function VerdictPanel({ data, verdict, leadsUsed, stats, suspectName }: P
 
       <p className="font-mono text-xs uppercase tracking-wider text-ink-faint">Verdict</p>
       <p className="mt-1 max-w-[60%] font-type text-2xl leading-tight sm:max-w-none">{title}</p>
-      <p className="mt-1 text-sm text-ink-soft">
+      <p className="mt-2 max-w-md text-sm leading-6 text-ink-soft">
         {verdict.correct
           ? `You named ${suspectName[verdict.culpritId]} using ${leadsUsed} of ${ACTIONS_PER_DAY} leads.`
           : `You accused ${suspectName[verdict.suspectId]}. It was ${suspectName[verdict.culpritId]}.`}
+        {verdict.motiveCorrect === true && " You got the motive too."}
+        {verdict.motiveCorrect === false && " The wrong motive cost you a rank."}
+        {lies > 0 && ` You caught ${liesCaught} of ${lies} ${lies === 1 ? "lie" : "lies"}.`}
       </p>
 
       <div className="mt-5 space-y-3 border-t border-paper-line pt-4 text-[15px] leading-7">
@@ -72,7 +80,15 @@ export function VerdictPanel({ data, verdict, leadsUsed, stats, suspectName }: P
           <span className="font-mono text-xs uppercase tracking-wider text-ink-faint">How it fits · </span>
           {verdict.solution}
         </p>
+        {verdict.weeklyClue && (
+          <p className="rounded-sm bg-manila/30 px-3 py-2">
+            <span className="font-mono text-xs uppercase tracking-wider text-ink-faint">Loose thread · </span>
+            {verdict.weeklyClue} <span className="text-ink-soft">Keep it in mind for Sunday&rsquo;s case.</span>
+          </p>
+        )}
       </div>
+
+      {crowd && <Crowd crowd={crowd} verdict={verdict} suspectName={suspectName} />}
 
       <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-paper-line pt-4">
         <dl className="flex gap-5 font-mono text-xs text-ink-soft">
@@ -89,8 +105,55 @@ export function VerdictPanel({ data, verdict, leadsUsed, stats, suspectName }: P
           {copied ? "Copied" : "Share result"}
         </button>
       </div>
-      <p className="mt-3 text-xs text-ink-faint">A new case opens at midnight.</p>
+      {s.played > 0 && (
+        <div className="mt-5">
+          <h3 className="font-mono text-xs uppercase tracking-wider text-ink-faint">Leads you needed</h3>
+          <div className="mt-2 space-y-1.5">
+            {[1, 2, 3, 4].map((n) => (
+              <Bar key={n} label={`${n} ${n === 1 ? "lead" : "leads"}`} value={s.byLeads[n]} total={s.played} />
+            ))}
+            <Bar label="Unsolved" value={s.played - s.solved} total={s.played} />
+          </div>
+        </div>
+      )}
+      <p className="mt-4 text-xs text-ink-faint">
+        {isDaily ? "A new case opens at midnight. " : "Past cases don't count towards your stats or streak. "}
+        <Link href="/archive" className="underline underline-offset-2 hover:text-ink">Past cases</Link>
+      </p>
     </motion.section>
+  );
+}
+
+function Crowd({ crowd, verdict, suspectName }: { crowd: Record<string, number>; verdict: Verdict; suspectName: Record<string, string> }) {
+  const total = Object.values(crowd).reduce((a, b) => a + b, 0);
+  if (total === 0) return null;
+  const solved = Math.round((crowd[verdict.culpritId] / total) * 100);
+  return (
+    <div className="mt-5 border-t border-paper-line pt-4">
+      <h3 className="font-mono text-xs uppercase tracking-wider text-ink-faint">How everyone did</h3>
+      <p className="mt-1 text-sm text-ink-soft">
+        {total === 1 ? "You're the first detective to close this case." : `${solved}% of ${total} detectives solved it.`}
+      </p>
+      {total > 1 && (
+        <div className="mt-2 space-y-1.5">
+          {Object.entries(crowd).map(([id, n]) => (
+            <Bar key={id} label={suspectName[id]} value={n} total={total} highlight={id === verdict.culpritId} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Bar({ label, value, total, highlight }: { label: string; value: number; total: number; highlight?: boolean }) {
+  return (
+    <div className="grid grid-cols-[8.5rem_1fr_2rem] items-center gap-2 text-sm">
+      <span className="truncate">{label}</span>
+      <span className="h-3 rounded-sm bg-paper-dim">
+        <span className={`block h-3 rounded-sm ${highlight ? "bg-solved" : "bg-ink-faint"}`} style={{ width: `${(value / total) * 100}%` }} />
+      </span>
+      <span className="text-right font-mono text-xs text-ink-soft">{value}</span>
+    </div>
   );
 }
 

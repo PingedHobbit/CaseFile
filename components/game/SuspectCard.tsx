@@ -1,6 +1,6 @@
 "use client";
 
-import type { Suspect } from "@/lib/case-schema";
+import { statementLines, type Suspect } from "@/lib/case-schema";
 
 interface Props {
   suspect: Suspect;
@@ -8,9 +8,14 @@ interface Props {
   selected: boolean;
   outcome: "culprit" | "wrong" | "cleared" | null;
   onSelect: () => void;
+  /** Statement sentences proved untrue. */
+  lies: string[];
+  activeLine: string | null;
+  /** Set when the player may challenge a sentence. */
+  onLine?: (line: string) => void;
 }
 
-export function SuspectCard({ suspect, selectable, selected, outcome, onSelect }: Props) {
+export function SuspectCard({ suspect, selectable, selected, outcome, onSelect, lies, activeLine, onLine }: Props) {
   const ring = selected
     ? "ring-4 ring-stamp"
     : selectable
@@ -29,7 +34,29 @@ export function SuspectCard({ suspect, selectable, selected, outcome, onSelect }
       </div>
       <p className="mt-3 text-sm leading-6 text-ink-soft">{suspect.description}</p>
       <blockquote className="mt-3 border-l-2 border-manila-dark pl-3 text-sm italic leading-6 text-ink">
-        &ldquo;{suspect.statement}&rdquo;
+        {statementLines(suspect.statement).map((line, i) => (
+          <span key={i}>
+            {i > 0 && " "}
+            {lies.includes(line) ? (
+              <span className="text-stamp">
+                <s>{line}</s> <span className="font-mono text-[10px] uppercase not-italic tracking-wider">Lie</span>
+              </span>
+            ) : onLine ? (
+              <button
+                type="button"
+                onClick={() => onLine(line)}
+                aria-pressed={activeLine === line}
+                className={`inline text-left italic underline decoration-dotted underline-offset-4 hover:bg-manila/40 ${
+                  activeLine === line ? "bg-manila/60" : ""
+                }`}
+              >
+                {line}
+              </button>
+            ) : (
+              line
+            )}
+          </span>
+        ))}
       </blockquote>
     </>
   );

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { loadPlayableCase } from "@/lib/cases";
+import { getWeekClueDates, loadPlayableCase } from "@/lib/cases";
 import { toPublicCase } from "@/lib/case-schema";
 import { getCaseNumber } from "@/lib/utils";
 
@@ -13,5 +13,5 @@ export async function GET(req: NextRequest) {
   if (!c || !date) {
     return NextResponse.json({ error: "No case is on file for today." }, { status: 404 });
   }
-  return NextResponse.json(toPublicCase(c, date, getCaseNumber(date)));
+  return NextResponse.json(toPublicCase(c, date, getCaseNumber(date), await getWeekClueDates(date)));
 }

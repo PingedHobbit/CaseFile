@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { validateCase, type CaseData } from "../lib/case-schema";
+import { addDays, getLocalDateString, isDateString, isSunday } from "../lib/utils";
 
 const prisma = new PrismaClient();
 
@@ -23,7 +24,7 @@ const cases: CaseData[] = [
         name: "Reverend Alan Moss",
         role: "Cake judge",
         description: "Kindly and short-sighted, forever polishing his spectacles. Known to be partial to a slice of sponge.",
-        statement: "I was in the vicarage writing my prize-giving speech. I came straight to the tent at quarter to three.",
+        statement: "I was in the vicarage writing my prize-giving speech. I walked up to the tent just after that.",
       },
       {
         id: "arden",
@@ -38,7 +39,7 @@ const cases: CaseData[] = [
       { id: "q-moss", kind: "question", label: "Question Reverend Moss", result: "Walking up from the vicarage at about half past two, he glimpsed someone slip out of the back of the tent towards the duck pond. He had left his spectacles on his desk and saw only a blur." },
       { id: "q-arden", kind: "question", label: "Question Colonel Arden", result: "Sheepishly, he admits he left the tent unguarded from about twenty past two to chase a goat out of the vegetable marrows. He swears he didn't touch the cake." },
       { id: "e-stand", kind: "examine", label: "Examine the cake stand", result: "Crumbs and a smear of strawberry jam. Caught on the stand's twisted wire edge is a short strand of fluffy yellow wool." },
-      { id: "e-teas", kind: "examine", label: "Examine the refreshments tent's till roll", result: "The tea lady rang up two fruit scones for the Colonel at quarter to two. She says he ate them on the spot and sprayed crumbs everywhere." },
+      { id: "e-teas", kind: "examine", label: "Examine the refreshments tent's till roll", result: "The tea lady rang up two fruit scones for the Colonel at noon, before the fête had even opened. She says he ate them on the spot and sprayed crumbs everywhere." },
       { id: "e-entry", kind: "examine", label: "Examine Mrs Pike's entry", result: "Her lemon drizzle sits proudly on the judging table, now the only cake in its class. Its entry card was filled in at half past one." },
       { id: "v-tombola", kind: "visit", label: "Visit the tombola stall", result: "The stallholder says she shut the stall from quarter past two until quarter to three to fetch more prizes from the church hall. Nobody could have been at the tombola then." },
       { id: "v-vicarage", kind: "visit", label: "Visit the vicarage", result: "The housekeeper confirms the Reverend was at his desk until about twenty-five past two, scribbling and muttering. His spectacles are still on the blotter." },
@@ -49,6 +50,16 @@ const cases: CaseData[] = [
     solution:
       "Mrs Pike's alibi collapses: the tombola was shut from quarter past two to quarter to three, exactly when the cake vanished. The yellow wool caught on the cake stand matches the fresh snag on her cardigan's cuff. The Colonel's crumbs came from his scones, and the Reverend wasn't wearing yellow. The cake dumped in the pond shows this was sabotage, not hunger.",
     keyLeadIds: ["v-tombola", "e-stand", "q-pike"],
+    decoyMotives: [
+      "She was sure the winning recipe had been copied from her own family cookbook.",
+      "She wanted to embarrass the Colonel into giving up the running of the fête.",
+    ],
+    contradictions: [
+      { suspectId: "pike", line: "I was at the tombola from two o'clock until the fuss started.", leadId: "v-tombola" },
+      { suspectId: "arden", line: "I was guarding the baking tent all afternoon.", leadId: "q-arden" },
+    ],
+    weeklyClue:
+      "Wedged under a leg of the judging table is a faded postcard of the Hotel Edelweiss, dated 1934. 'They only had the honeymoon suite left,' it reads. 'Scented candles and everything!'",
   },
   {
     title: "The Jade Hare",
@@ -76,7 +87,7 @@ const cases: CaseData[] = [
         name: "Lucia Ferro",
         role: "Rival collector",
         description: "Elegant and unapologetic. She tried to buy the hare last month and was turned down.",
-        statement: "I stood perfectly still in the dark holding my champagne. I'm not a fool.",
+        statement: "I stood perfectly still in the dark holding my champagne. I'd quite gone off the hare anyway.",
       },
     ],
     leads: [
@@ -84,7 +95,7 @@ const cases: CaseData[] = [
       { id: "q-shaw", kind: "question", label: "Question Declan Shaw", result: "He repeats that he never left the hall. A waiter mentions, unprompted, that Declan slipped off to the kitchen 'for more ice' a minute before the blackout." },
       { id: "q-ferro", kind: "question", label: "Question Lucia Ferro", result: "She freely admits she wanted the hare and would have paid double. 'If I stole it,' she says, 'I'd hardly be standing here.'" },
       { id: "e-case", kind: "examine", label: "Examine the display case", result: "The lock is untouched. A perfect circle of clean glass on the lid shows it was lifted with a suction cup, not opened with a key." },
-      { id: "e-van", kind: "examine", label: "Examine the catering van", result: "Behind the trays of glasses sits a rubber suction lifter, the kind glaziers use to carry panes. Nothing else in the van needs one." },
+      { id: "e-van", kind: "examine", label: "Examine the catering van", result: "Behind the trays of glasses sits a rubber suction lifter, the kind glaziers use to carry panes. Nothing else in the van needs one. Tucked under it is a sealed envelope marked 'the hare: balance on delivery'." },
       { id: "e-bag", kind: "examine", label: "Examine Lucia Ferro's handbag", result: "She hands it over with a sigh: a catalogue, a lipstick and a chequebook. No hare, and nowhere to hide one." },
       { id: "v-fuse", kind: "visit", label: "Visit the fuse room", result: "The main switch was turned off by hand, not tripped. The fuse room can only be reached through the kitchen." },
       { id: "v-stage", kind: "visit", label: "Visit the stage", result: "A lectern, a glass of water and a bouquet. From up here the display case is thirty metres away across a crowded room." },
@@ -95,6 +106,16 @@ const cases: CaseData[] = [
     solution:
       "The lights were switched off by hand in a fuse room you can only reach through the kitchen, and a waiter puts Declan in the kitchen just before the blackout, breaking his alibi. The case was opened with a suction cup, not a key, which clears the curator and her key, and the matching suction lifter is in his catering van. Priya Nair was in full view on stage, and Lucia Ferro's coat-collecting is a red herring.",
     keyLeadIds: ["v-fuse", "q-shaw", "e-van"],
+    decoyMotives: [
+      "The gallery had refused to pay his last bill, and he wanted to get even.",
+      "He planned to 'find' it a week later and collect the reward.",
+    ],
+    contradictions: [
+      { suspectId: "shaw", line: "I was in the main hall with a tray of canapés the whole time.", leadId: "q-shaw" },
+      { suspectId: "ferro", line: "I'd quite gone off the hare anyway.", leadId: "q-ferro" },
+    ],
+    weeklyClue:
+      "Pressed inside the exhibition catalogue is a sports column from January 1934. Someone has pencilled in the margin: 'Funny how this fellow's headlines always match his wagers.'",
   },
   {
     title: "Wax on the Piste",
@@ -115,14 +136,14 @@ const cases: CaseData[] = [
         name: "Margot Delacroix",
         role: "Rival skier",
         description: "Fast, fierce and now the new champion. She did not look surprised by the result.",
-        statement: "I was on the practice slope all morning with half the hotel watching me.",
+        statement: "I was on the practice slope all morning with half the hotel watching me. As for her coach, we have never exchanged a word.",
       },
       {
         id: "fenwick",
         name: "Bertie Fenwick",
         role: "Sports journalist",
         description: "Charming and ink-stained, always scribbling. He's staying in the hotel's honeymoon suite because every other room was full.",
-        statement: "Slept like a log and only woke for the race. Ghastly business.",
+        statement: "Slept like a log and only woke for the race. And before you ask, I never bet on a sport I cover.",
       },
     ],
     leads: [
@@ -141,24 +162,28 @@ const cases: CaseData[] = [
     solution:
       "The skis were coated in lavender-scented candle wax, and the burnt stub in the ski room matches it. Reception confirms lavender candles were only in the honeymoon suite, which is Bertie Fenwick's room. Margot's kit holds only racing wax and she was watched all morning, while Keller's late drink with her is a red herring. Fenwick's bet on Margot gives the motive.",
     keyLeadIds: ["v-skiroom", "v-reception"],
+    decoyMotives: [
+      "Ilse had refused him an interview, and he wanted to see her humiliated.",
+      "He was secretly in love with Margot Delacroix and wanted to impress her.",
+    ],
+    contradictions: [
+      { suspectId: "fenwick", line: "And before you ask, I never bet on a sport I cover.", leadId: "e-notebook" },
+      { suspectId: "delacroix", line: "As for her coach, we have never exchanged a word.", leadId: "v-bar" },
+    ],
+    weeklyClue: "",
   },
 ];
 
-function addDays(date: string, days: number) {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 async function main() {
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const start = isDateString(process.argv[2]) ? process.argv[2] : getLocalDateString();
+  // The loose threads point at the third case, so they only fit when it lands on a Sunday.
+  const weekly = isSunday(addDays(start, 2));
 
   for (let i = 0; i < cases.length; i++) {
-    const c = cases[i];
+    const c = weekly ? cases[i] : { ...cases[i], weeklyClue: "" };
     const problems = validateCase(c);
     if (problems.length) throw new Error(`Seed case "${c.title}" is invalid: ${problems.join(" ")}`);
-    const scheduledDate = addDays(today, i);
+    const scheduledDate = addDays(start, i);
     const fields = { title: c.title, theme: c.theme, data: JSON.stringify(c), isPublished: true };
     await prisma.case.upsert({ where: { scheduledDate }, create: { scheduledDate, ...fields }, update: fields });
     console.log(`Seeded ${scheduledDate}: ${c.title}`);

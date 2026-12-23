@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Plus } from "lucide-react";
-import { addDays, getCaseNumber, getLocalDateString } from "@/lib/utils";
+import { addDays, getCaseNumber, getLocalDateString, isSunday } from "@/lib/utils";
 
 interface Row {
   scheduledDate: string;
@@ -80,6 +80,7 @@ function CaseRow({ date, row, isToday }: { date: string; row?: Row; isToday: boo
         <span className="w-24 shrink-0 font-mono text-xs text-ink-faint">
           {label}
           {isToday && <span className="block text-stamp">Today</span>}
+          {isSunday(date) && <span className="block">Finale</span>}
         </span>
         <span className="w-12 shrink-0 font-mono text-xs text-ink-faint">#{getCaseNumber(date)}</span>
         {row ? (

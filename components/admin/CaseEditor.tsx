@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Loader2, Plus, Sparkles, Trash2, TriangleAlert } from "lucide-react";
-import { emptyCase, LEAD_KINDS, MAX_LEADS, validateCase, type CaseData, type Lead, type Suspect } from "@/lib/case-schema";
-import { getCaseNumber } from "@/lib/utils";
+import { emptyCase, LEAD_KINDS, MAX_LEADS, MAX_LIES, statementLines, validateCase, type CaseData, type Contradiction, type Lead, type Suspect } from "@/lib/case-schema";
+import { getCaseNumber, isSunday } from "@/lib/utils";
 import type { SolvabilityCheck } from "@/lib/ai";
 
 const THEME_IDEAS = ["Village fête", "Art heist", "Ski lodge", "Ocean liner", "Country house", "Theatre opening night", "Antiques auction", "Night train", "Seaside hotel", "University library"];
@@ -52,14 +52,34 @@ export function CaseEditor({ date }: { date: string }) {
   const setSuspect = (i: number, patch: Partial<Suspect>) => {
     const suspects = c.suspects.map((s, j) => (j === i ? { ...s, ...patch } : s));
     const culpritId = patch.id !== undefined && c.culpritId === c.suspects[i].id ? patch.id : c.culpritId;
-    set({ suspects, culpritId });
+    // Follow renames and small edits to a statement, so its contradictions stay attached.
+    const before = statementLines(c.suspects[i].statement);
+    const after = statementLines(suspects[i].statement);
+    const contradictions = c.contradictions.map((x) =>
+      x.suspectId !== c.suspects[i].id
+        ? x
+        : {
+            ...x,
+            suspectId: suspects[i].id,
+            line: before.length === after.length ? after[before.indexOf(x.line)] ?? x.line : x.line,
+          }
+    );
+    set({ suspects, culpritId, contradictions });
   };
   const setLead = (i: number, patch: Partial<Lead>) => {
     const leads = c.leads.map((l, j) => (j === i ? { ...l, ...patch } : l));
     const keyLeadIds =
       patch.id !== undefined ? c.keyLeadIds.map((k) => (k === c.leads[i].id ? patch.id! : k)) : c.keyLeadIds;
-    set({ leads, keyLeadIds });
+    const contradictions = c.contradictions.map((x) =>
+      x.leadId === c.leads[i].id ? { ...x, leadId: leads[i].id } : x
+    );
+    set({ leads, keyLeadIds, contradictions });
   };
+  const setLie = (i: number, patch: Partial<Contradiction>) =>
+    set({ contradictions: c.contradictions.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  const allLines = c.suspects.flatMap((s) =>
+    statementLines(s.statement).map((line) => ({ suspectId: s.id, line, name: s.name || s.id }))
+  );
   const toggleKey = (id: string) =>
     set({ keyLeadIds: c.keyLeadIds.includes(id) ? c.keyLeadIds.filter((k) => k !== id) : [...c.keyLeadIds, id] });
 
@@ -73,7 +93,7 @@ export function CaseEditor({ date }: { date: string }) {
       const r = await fetch("/api/admin/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ theme: aiTheme, notes: aiNotes }),
+        body: JSON.stringify({ date, theme: aiTheme, notes: aiNotes }),
       });
       const body = await r.json();
       if (!r.ok) throw new Error(body.error);
@@ -216,7 +236,7 @@ export function CaseEditor({ date }: { date: string }) {
                 <label className="flex items-center gap-1.5 text-sm text-ink-soft">
                   <input type="checkbox" checked={c.keyLeadIds.includes(l.id)} onChange={() => toggleKey(l.id)} className="accent-stamp" /> Key
                 </label>
-                <button onClick={() => set({ leads: c.leads.filter((_, j) => j !== i), keyLeadIds: c.keyLeadIds.filter((k) => k !== l.id) })} className="text-ink-faint hover:text-stamp" aria-label="Remove lead">
+                <button onClick={() => set({ leads: c.leads.filter((_, j) => j !== i), keyLeadIds: c.keyLeadIds.filter((k) => k !== l.id), contradictions: c.contradictions.filter((x) => x.leadId !== l.id) })} className="text-ink-faint hover:text-stamp" aria-label="Remove lead">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -234,11 +254,61 @@ export function CaseEditor({ date }: { date: string }) {
         </div>
       </Card>
 
+      {/* Contradictions */}
+      <Card title="Lies" hint="Statement lines a lead disproves. Give an innocent suspect a harmless one too, so a lie isn't proof of guilt.">
+        {c.contradictions.map((x, i) => (
+          <div key={i} className="grid gap-2 sm:grid-cols-[3fr_2fr_auto]">
+            <select
+              aria-label="Statement line"
+              value={allLines.findIndex((l) => l.suspectId === x.suspectId && l.line === x.line)}
+              onChange={(e) => {
+                const { suspectId, line } = allLines[Number(e.target.value)];
+                setLie(i, { suspectId, line });
+              }}
+              className={input}
+            >
+              <option value={-1} disabled>Choose a statement line</option>
+              {allLines.map((l, n) => <option key={n} value={n}>{l.name}: {l.line}</option>)}
+            </select>
+            <select aria-label="Lead that disproves it" value={x.leadId} onChange={(e) => setLie(i, { leadId: e.target.value })} className={input}>
+              <option value="" disabled>Choose the lead that disproves it</option>
+              {c.leads.map((l, n) => <option key={n} value={l.id}>{l.label || l.id}</option>)}
+            </select>
+            <button onClick={() => set({ contradictions: c.contradictions.filter((_, j) => j !== i) })} className="text-ink-faint hover:text-stamp" aria-label="Remove lie">
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+        {c.contradictions.length < MAX_LIES && (
+          <button
+            onClick={() => set({ contradictions: [...c.contradictions, { suspectId: "", line: "", leadId: "" }] })}
+            className="flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink"
+          >
+            <Plus className="h-4 w-4" /> Add lie
+          </button>
+        )}
+      </Card>
+
       {/* Solution */}
       <Card title="Solution">
         <Field label="Motive"><input value={c.motive} onChange={(e) => set({ motive: e.target.value })} className={input} /></Field>
+        {[0, 1].map((i) => (
+          <Field key={i} label={`Decoy motive ${i + 1}`}>
+            <input
+              value={c.decoyMotives[i] ?? ""}
+              onChange={(e) => set({ decoyMotives: [0, 1].map((j) => (j === i ? e.target.value : c.decoyMotives[j] ?? "")) })}
+              className={input}
+            />
+          </Field>
+        ))}
         <Field label="How it fits (shown after the accusation)"><textarea rows={4} value={c.solution} onChange={(e) => set({ solution: e.target.value })} className={input} /></Field>
       </Card>
+
+      {!isSunday(date) && (
+        <Card title="Loose thread" hint="Optional. Shown once this case is closed, and again on Sunday to help with that case. Write Sunday's case first and AI drafts will add one for you.">
+          <Field label="Clue to Sunday's case"><textarea rows={2} value={c.weeklyClue} onChange={(e) => set({ weeklyClue: e.target.value })} className={input} /></Field>
+        </Card>
+      )}
 
       {/* Checks */}
       <Card title="Before you publish">

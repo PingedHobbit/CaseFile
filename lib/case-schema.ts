@@ -22,6 +22,12 @@ export const LeadSchema = z.object({
   result: z.string().describe("What the player learns, 1-3 sentences. Never names the culprit outright."),
 });
 
+export const ContradictionSchema = z.object({
+  suspectId: z.string(),
+  line: z.string().describe("One full sentence copied word for word from that suspect's statement"),
+  leadId: z.string().describe("The lead whose result proves the sentence untrue"),
+});
+
 export const CaseSchema = z.object({
   title: z.string().describe("Evocative case title, e.g. 'The Vanishing Victoria Sponge'"),
   theme: z.string().describe("Short setting tag, e.g. 'Village fête', 'Art heist', 'Ski lodge'"),
@@ -33,10 +39,14 @@ export const CaseSchema = z.object({
   motive: z.string().describe("Why the culprit did it, one sentence"),
   solution: z.string().describe("The chain of reasoning that proves the culprit, referencing the key leads, 3-5 sentences"),
   keyLeadIds: z.array(z.string()).describe("The 2-3 lead ids that together prove the culprit"),
+  decoyMotives: z.array(z.string()).describe("Exactly 2 wrong but plausible reasons the culprit might have done it, similar in length and style to motive"),
+  contradictions: z.array(ContradictionSchema).describe("1-3 statement sentences that a lead disproves. Include a harmless lie by an innocent suspect."),
+  weeklyClue: z.string().describe("A one or two sentence loose thread hinting at the coming Sunday case, or an empty string"),
 });
 
 export type Suspect = z.infer<typeof SuspectSchema>;
 export type Lead = z.infer<typeof LeadSchema>;
+export type Contradiction = z.infer<typeof ContradictionSchema>;
 export type CaseData = z.infer<typeof CaseSchema>;
 
 // ── Game rules ─────────────────────────────────────────────────────────────
@@ -44,6 +54,24 @@ export const SUSPECT_COUNT = 3;
 export const MIN_LEADS = 8;
 export const MAX_LEADS = 10;
 export const ACTIONS_PER_DAY = 4;
+export const DECOY_MOTIVES = 2;
+export const MAX_LIES = 3;
+/** Wrong contradiction guesses allowed per case. */
+export const MAX_MISSES = 2;
+
+const RATINGS = ["Mastermind", "Sharp-eyed", "Solid work", "Case closed"];
+
+/** Fewer leads rate higher; naming the wrong motive drops one rank. */
+export function rating(correct: boolean, leadsUsed: number, motiveCorrect?: boolean | null): string {
+  if (!correct) return "Cold case";
+  const rank = leadsUsed - 1 + (motiveCorrect === false ? 1 : 0);
+  return RATINGS[Math.min(Math.max(rank, 0), RATINGS.length - 1)];
+}
+
+/** Splits a statement into the sentences a player can challenge. */
+export function statementLines(statement: string): string[] {
+  return (statement.match(/[^.!?]+(?:[.!?]+["'”’]*|$)/g) ?? []).map((l) => l.trim()).filter(Boolean);
+}
 
 /** Returns a list of problems; empty means the case is playable. */
 export function validateCase(c: CaseData): string[] {
@@ -65,6 +93,21 @@ export function validateCase(c: CaseData): string[] {
     errors.push(`Mark 1-${ACTIONS_PER_DAY - 1} key leads so the case is solvable with actions to spare.`);
   for (const k of c.keyLeadIds) if (!leadIds.includes(k)) errors.push(`Key lead "${k}" does not exist.`);
 
+  const motives = [c.motive, ...c.decoyMotives].map((m) => m.trim());
+  if (c.decoyMotives.length !== DECOY_MOTIVES || motives.some((m) => !m) || new Set(motives).size !== motives.length)
+    errors.push(`Needs a motive and ${DECOY_MOTIVES} different decoy motives.`);
+
+  if (c.contradictions.length < 1 || c.contradictions.length > MAX_LIES)
+    errors.push(`Needs 1-${MAX_LIES} contradictions (has ${c.contradictions.length}).`);
+  for (const x of c.contradictions) {
+    const suspect = c.suspects.find((s) => s.id === x.suspectId);
+    if (!suspect || !statementLines(suspect.statement).includes(x.line))
+      errors.push(`Contradiction "${x.line}" is not a sentence in that suspect's statement.`);
+    if (!leadIds.includes(x.leadId)) errors.push(`Contradiction "${x.line}" needs a lead that disproves it.`);
+  }
+  if (new Set(c.contradictions.map((x) => `${x.suspectId}|${x.line}`)).size !== c.contradictions.length)
+    errors.push("Each sentence can only be contradicted once.");
+
   for (const l of c.leads) {
     if (!l.label.trim() || !l.result.trim()) errors.push(`Lead "${l.id}" needs a label and a result.`);
   }
@@ -72,7 +115,8 @@ export function validateCase(c: CaseData): string[] {
 }
 
 export function parseCaseData(json: string): CaseData {
-  return CaseSchema.parse(JSON.parse(json));
+  // Cases saved before these fields existed still load; the game hides what they lack.
+  return CaseSchema.parse({ decoyMotives: [], contradictions: [], weeklyClue: "", ...JSON.parse(json) });
 }
 
 // ── What the player is allowed to see before accusing ──────────────────────
@@ -85,9 +129,12 @@ export interface PublicCase {
   briefing: string;
   suspects: Suspect[];
   leads: { id: string; kind: LeadKind; label: string }[];
+  hasContradictions: boolean;
+  /** Sundays only: the week's earlier dates whose cases hold a clue to this one. */
+  weekClueDates: string[];
 }
 
-export function toPublicCase(c: CaseData, date: string, number: number): PublicCase {
+export function toPublicCase(c: CaseData, date: string, number: number, weekClueDates: string[]): PublicCase {
   return {
     date,
     number,
@@ -97,6 +144,8 @@ export function toPublicCase(c: CaseData, date: string, number: number): PublicC
     briefing: c.briefing,
     suspects: c.suspects,
     leads: c.leads.map(({ id, kind, label }) => ({ id, kind, label })),
+    hasContradictions: c.contradictions.length > 0,
+    weekClueDates,
   };
 }
 
@@ -123,5 +172,8 @@ export function emptyCase(): CaseData {
     motive: "",
     solution: "",
     keyLeadIds: [],
+    decoyMotives: ["", ""],
+    contradictions: [],
+    weeklyClue: "",
   };
 }

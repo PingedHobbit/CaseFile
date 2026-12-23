@@ -2,12 +2,19 @@
 
 A daily mystery game. Each day there is one small case with three suspects and a board of nine leads. Follow up to four leads, then make one accusation. Solving it with fewer leads earns a better rating.
 
+- **Motive:** a correct accusation is followed by a choice of three motives. The wrong one costs a rank.
+- **Lies:** players can match a line in a statement to a lead that disproves it, with two wrong guesses allowed.
+- **Notebook:** suspects can be marked suspicious or cleared.
+- **After the verdict:** how everyone else did, and a breakdown of how many leads the player usually needs.
+- **Archive:** `/archive` lists past cases. They don't affect stats or streaks.
+- **Weekly story:** Monday to Saturday cases can leave a loose thread, which players see again on Sunday. Write Sunday's case first, and AI drafts for the rest of that week will add one.
+
 ## Run it locally
 
 ```bash
 npm install
 npm run db:push
-npm run db:seed      # three sample cases: today, tomorrow and the day after
+npm run db:seed      # three sample cases from today (or: npm run db:seed -- 2026-12-18)
 npm run dev          # http://localhost:3100
 ```
 
@@ -41,9 +48,10 @@ The container refuses to start without `JWT_SECRET` and `ADMIN_PASSWORD`. It lis
 ## How it fits together
 
 - **Stack:** Next.js 14 (App Router), Tailwind, Framer Motion, Prisma + SQLite, jose JWT for admin auth. Same setup as ChronoCast.
-- **Cases** are stored as JSON in `Case.data`, matching `CaseSchema` in `lib/case-schema.ts`. `validateCase` enforces the rules: 3 suspects, 8–10 leads, and 1–3 key leads.
+- **Cases** are stored as JSON in `Case.data`, matching `CaseSchema` in `lib/case-schema.ts`. `validateCase` enforces the rules: 3 suspects, 8–10 leads, 1–3 key leads, 2 decoy motives and 1–3 lies. Cases saved before motives and lies existed still play without them, but need both before they can be saved as published again.
 - **The answer never reaches the browser before you accuse.** `GET /api/case/today` returns lead labels only. `POST /api/case/lead` reveals one lead's result, and `POST /api/case/accuse` returns the verdict and the solution. Like ChronoCast's guess limit, the four-lead limit is enforced in the browser.
 - **Progress and stats** are kept in localStorage, keyed by the player's local date.
+- **Crowd results** are stored in `Result`, one row per finished play, under a random id that is new for every case. Nothing identifies the player.
 - **Case numbers** count from `NEXT_PUBLIC_LAUNCH_DATE`.
 
 ## AI drafting (Abacus.AI ChatLLM)

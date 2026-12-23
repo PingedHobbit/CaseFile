@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-guard";
-import { CaseSchema, validateCase } from "@/lib/case-schema";
+import { CaseSchema, parseCaseData, validateCase } from "@/lib/case-schema";
 import { isDateString } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   if (date) {
     const row = await prisma.case.findUnique({ where: { scheduledDate: date } });
     if (!row) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    return NextResponse.json({ ...row, data: JSON.parse(row.data) });
+    return NextResponse.json({ ...row, data: parseCaseData(row.data) });
   }
 
   const rows = await prisma.case.findMany({
@@ -63,6 +63,9 @@ export async function DELETE(req: NextRequest) {
   if (denied) return denied;
   const date = req.nextUrl.searchParams.get("date");
   if (!isDateString(date)) return NextResponse.json({ error: "Invalid date" }, { status: 400 });
-  await prisma.case.deleteMany({ where: { scheduledDate: date } });
+  await prisma.$transaction([
+    prisma.case.deleteMany({ where: { scheduledDate: date } }),
+    prisma.result.deleteMany({ where: { date } }),
+  ]);
   return NextResponse.json({ ok: true });
 }

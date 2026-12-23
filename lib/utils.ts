@@ -26,6 +26,15 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+export function isSunday(date: string): boolean {
+  return new Date(`${date}T00:00:00Z`).getUTCDay() === 0;
+}
+
+/** The Sunday that ends this date's Monday-to-Sunday week. */
+export function weekSunday(date: string): string {
+  return addDays(date, (7 - new Date(`${date}T00:00:00Z`).getUTCDay()) % 7);
+}
+
 /**
  * Players ask for their local date. Allow up to one day ahead of UTC (time
  * zones east of UTC) but no further, so future cases can't be peeked at.

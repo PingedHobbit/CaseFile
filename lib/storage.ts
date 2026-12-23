@@ -1,3 +1,5 @@
+import type { Contradiction } from "@/lib/case-schema";
+
 export interface RevealedLead {
   leadId: string;
   result: string;
@@ -10,11 +12,40 @@ export interface Verdict {
   motive: string;
   solution: string;
   keyLeadIds: string[];
+  // Missing on verdicts saved before these features existed.
+  motiveCorrect?: boolean | null;
+  contradictions?: Contradiction[];
+  weeklyClue?: string;
 }
+
+export type Mark = "suspicious" | "cleared";
 
 export interface PlayState {
   revealed: RevealedLead[];
   verdict: Verdict | null;
+  /** Notebook marks by suspect id; no entry means unsure. */
+  marks: Record<string, Mark>;
+  /** Lies the player has proved. */
+  caught: Contradiction[];
+  misses: number;
+  /** Right suspect named, motive still to choose. */
+  pending: { suspectId: string; motives: string[] } | null;
+  playId: string | null;
+}
+
+export const EMPTY_PLAY: PlayState = {
+  revealed: [],
+  verdict: null,
+  marks: {},
+  caught: [],
+  misses: 0,
+  pending: null,
+  playId: null,
+};
+
+/** randomUUID needs HTTPS; this also works over plain http on a LAN. */
+export function newPlayId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export interface Stats {
@@ -33,9 +64,9 @@ const STATS_KEY = "casefile:stats";
 export function loadPlayState(date: string): PlayState {
   try {
     const raw = localStorage.getItem(stateKey(date));
-    if (raw) return JSON.parse(raw) as PlayState;
+    if (raw) return { ...EMPTY_PLAY, ...JSON.parse(raw) };
   } catch {}
-  return { revealed: [], verdict: null };
+  return EMPTY_PLAY;
 }
 
 export function savePlayState(date: string, s: PlayState) {

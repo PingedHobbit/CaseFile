@@ -19,3 +19,14 @@ model Case {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
+
+// One finished play, for the "how everyone did" panel. playId is random per
+// case, so plays can't be linked to a person or to each other.
+model Result {
+  playId    String   @id
+  date      String   // Case.scheduledDate
+  suspectId String
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
