@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { ACTIONS_PER_DAY, CaseSchema, type CaseData } from "@/lib/case-schema";
+import { ACTIONS_PER_DAY, CaseSchema, DECOY_MOTIVES, type CaseData } from "@/lib/case-schema";
 
 // AI provider: Abacus.AI ChatLLM through its RouteLLM API, which is
 // OpenAI-compatible. Everything provider-specific lives in this file.
@@ -70,7 +70,7 @@ What makes a good case:
 Reply with JSON only.`;
 
 export async function draftCase(theme: string, notes: string, weekly: string): Promise<CaseData> {
-  return askForJson(
+  const draft = await askForJson(
     CaseSchema,
     "case_file",
     WRITER_SYSTEM,
@@ -78,6 +78,9 @@ export async function draftCase(theme: string, notes: string, weekly: string): P
       notes ? `Extra notes from the editor: ${notes}\n` : ""
     }${weekly || 'This case has no weekly clue: set weeklyClue to an empty string.'}\nBefore you finalise, check the key leads really do rule out both innocent suspects.`
   );
+  // Models sometimes send extra decoys, or repeat the real motive among them. The editor only shows two.
+  const decoys = new Set(draft.decoyMotives.map((m) => m.trim()).filter((m) => m && m !== draft.motive.trim()));
+  return { ...draft, decoyMotives: Array.from(decoys).slice(0, DECOY_MOTIVES) };
 }
 
 const CheckSchema = z.object({
