@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
-import { Archive, Gavel, HelpCircle, Loader2 } from "lucide-react";
+import { Archive, ArrowDown, Gavel, HelpCircle, Loader2 } from "lucide-react";
 import { ACTIONS_PER_DAY, MAX_MISSES, type PublicCase } from "@/lib/case-schema";
 import { addDays, getLocalDateString } from "@/lib/utils";
 import { EMPTY_PLAY, loadPlayState, newPlayId, recordResult, savePlayState, type Mark, type PlayState } from "@/lib/storage";
@@ -39,6 +39,9 @@ export function Game({ date: archiveDate }: { date?: string }) {
   const [line, setLine] = useState<{ suspectId: string; text: string } | null>(null);
   const [note, setNote] = useState("");
   const [showHelp, setShowHelp] = useState(false);
+  const [leadsHidden, setLeadsHidden] = useState(false);
+  const leadsRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const today = getLocalDateString();
@@ -63,6 +66,30 @@ export function Game({ date: archiveDate }: { date?: string }) {
   const finished = play.verdict !== null || play.pending !== null;
   const canChallenge =
     !!data?.hasContradictions && !finished && !accusing && play.revealed.length > 0 && play.misses < MAX_MISSES;
+
+  // Do any leads sit out of sight behind the sticky bar?
+  useEffect(() => {
+    const check = () => {
+      if (leadsRef.current && barRef.current)
+        setLeadsHidden(leadsRef.current.getBoundingClientRect().bottom > barRef.current.getBoundingClientRect().top + 1);
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [data, play, line, accusing]);
+
+  const showLeads = () => {
+    if (!leadsRef.current || !barRef.current) return;
+    const leads = leadsRef.current.getBoundingClientRect();
+    const toStart = leads.top - 16;
+    const toEnd = leads.bottom - barRef.current.getBoundingClientRect().top + 16;
+    // Stop at the heading first if the whole board doesn't fit.
+    window.scrollBy({ top: toStart > 1 ? Math.min(toStart, toEnd) : toEnd, behavior: "smooth" });
+  };
 
   // Works from the latest state, so a slow request can't overwrite a newer mark.
   const update = (change: (p: PlayState) => Partial<PlayState>) =>
@@ -261,7 +288,7 @@ export function Game({ date: archiveDate }: { date?: string }) {
       </section>
 
       {/* Leads */}
-      <section className="mt-8">
+      <section ref={leadsRef} className="mt-8">
         <div className="mb-3 flex items-end justify-between">
           <SectionHeading className="mb-0">Leads</SectionHeading>
           <ActionPips left={finished ? 0 : actionsLeft} used={play.revealed.length} />
@@ -280,7 +307,17 @@ export function Game({ date: archiveDate }: { date?: string }) {
 
       {/* Accusation bar */}
       {!finished && (
-        <div className="sticky bottom-0 -mx-4 mt-8 border-t border-desk-line bg-desk/95 px-4 py-3 backdrop-blur">
+        <div ref={barRef} className="sticky bottom-0 -mx-4 mt-8 border-t border-desk-line bg-desk/95 px-4 py-3 backdrop-blur">
+          {leadsHidden && actionsLeft > 0 && !accusing && !line && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-full flex h-20 items-end justify-center bg-gradient-to-t from-desk to-transparent pb-3">
+              <button
+                onClick={showLeads}
+                className="pointer-events-auto flex items-center gap-1.5 rounded-sm bg-manila px-3 py-2 text-sm font-medium text-ink shadow-lg hover:bg-manila-dark"
+              >
+                See all leads <ArrowDown className="h-4 w-4" />
+              </button>
+            </div>
+          )}
           <Notebook suspects={data.suspects} marks={play.marks} onCycle={cycleMark} />
           {line ? (
             <div>
