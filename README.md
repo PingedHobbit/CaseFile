@@ -54,6 +54,10 @@ The container refuses to start without `JWT_SECRET` and `ADMIN_PASSWORD`. It lis
 - **Crowd results** are stored in `Result`, one row per finished play, under a random id that is new for every case. Nothing identifies the player.
 - **Case numbers** count from `NEXT_PUBLIC_LAUNCH_DATE`.
 
+## Pasting a case
+
+Cases written elsewhere can go into the **Paste a case** box in the admin editor. It takes one case as JSON, either the case itself or `{ "date": "2027-01-10", "data": { … } }`, and fills in the editor for you to check and save. Nothing is saved until you do.
+
 ## AI drafting (Abacus.AI ChatLLM)
 
 The admin editor can draft a whole case from a theme, then run a **fairness check**. In the check, the AI plays the case using only the key leads, and the editor warns you if it accuses the wrong suspect or isn't certain.

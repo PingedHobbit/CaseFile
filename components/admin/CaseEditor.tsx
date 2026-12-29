@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Loader2, Plus, Sparkles, Trash2, TriangleAlert } from "lucide-react";
-import { emptyCase, LEAD_KINDS, MAX_LEADS, MAX_LIES, statementLines, validateCase, type CaseData, type Contradiction, type Lead, type Suspect } from "@/lib/case-schema";
+import { ArrowLeft, CheckCircle2, ClipboardPaste, Loader2, Plus, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { emptyCase, importCase, LEAD_KINDS, MAX_LEADS, MAX_LIES, statementLines, validateCase, type CaseData, type Contradiction, type Lead, type Suspect } from "@/lib/case-schema";
 import { getCaseNumber, isSunday } from "@/lib/utils";
 import type { SolvabilityCheck } from "@/lib/ai";
 
@@ -19,6 +19,7 @@ export function CaseEditor({ date }: { date: string }) {
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [aiTheme, setAiTheme] = useState("");
   const [aiNotes, setAiNotes] = useState("");
+  const [pasted, setPasted] = useState("");
   const [check, setCheck] = useState<SolvabilityCheck | null>(null);
 
   useEffect(() => {
@@ -107,6 +108,24 @@ export function CaseEditor({ date }: { date: string }) {
     }
   };
 
+  const fillFromPaste = () => {
+    setMessage(null);
+    try {
+      const { date: pastedDate, data } = importCase(pasted);
+      const warnings = [
+        pastedDate && pastedDate !== date && `This case is dated ${pastedDate}, but you're editing ${date}.`,
+        (exists || c.title) && "This replaces everything in the editor.",
+      ].filter(Boolean);
+      if (warnings.length && !confirm(`${warnings.join("\n")}\nCarry on?`)) return;
+      setC(data);
+      setCheck(null);
+      setPasted("");
+      setMessage({ tone: "ok", text: "Case filled in. Read it through, run the fairness check, then save." });
+    } catch (e) {
+      setMessage({ tone: "error", text: e instanceof Error ? e.message : "Couldn't read that case." });
+    }
+  };
+
   const runCheck = async () => {
     setBusy("check");
     setMessage(null);
@@ -187,6 +206,26 @@ export function CaseEditor({ date }: { date: string }) {
           <button onClick={draft} disabled={!!busy} className="flex items-center justify-center gap-2 rounded-sm bg-manila px-4 py-2 font-medium text-ink hover:bg-manila-dark disabled:opacity-50">
             {busy === "draft" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {busy === "draft" ? "Writing… (up to a minute)" : "Draft case"}
+          </button>
+        </div>
+      </section>
+
+      {/* Paste a case */}
+      <section className="mt-3 rounded-sm border border-desk-line bg-desk-raised p-4">
+        <label htmlFor="paste-case" className="flex items-center gap-2 font-medium text-manila">
+          <ClipboardPaste className="h-4 w-4" /> Paste a case
+        </label>
+        <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+          <textarea
+            id="paste-case"
+            rows={3}
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            placeholder="One case as JSON, written elsewhere"
+            className={`${darkInput} font-mono text-xs`}
+          />
+          <button onClick={fillFromPaste} disabled={!!busy || !pasted.trim()} className="rounded-sm bg-manila px-4 py-2 font-medium text-ink hover:bg-manila-dark disabled:opacity-50">
+            Fill in the editor
           </button>
         </div>
       </section>

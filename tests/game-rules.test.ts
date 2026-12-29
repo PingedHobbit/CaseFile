@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { emptyCase, parseCaseData, rating, statementLines, validateCase, type CaseData } from "../lib/case-schema";
+import { emptyCase, importCase, parseCaseData, rating, statementLines, validateCase, type CaseData } from "../lib/case-schema";
 import { weekSunday } from "../lib/utils";
 import { loadPlayState, loadStats, recordResult } from "../lib/storage";
 
@@ -91,6 +91,21 @@ test("cases and progress saved before these features still load", () => {
   assert.deepEqual(parseCaseData(JSON.stringify(old)).contradictions, []);
   store.set("casefile:2026-12-01", JSON.stringify({ revealed: [], verdict: null }));
   assert.deepEqual(loadPlayState("2026-12-01").marks, {});
+});
+
+test("a pasted case is read with or without its date, code fence and notes", () => {
+  const data = playable();
+  const wrapped = "Here it is:\n```json\n" + JSON.stringify({ date: "2027-01-10", data }, null, 2) + "\n```\nThe wool clears Plum.";
+  assert.deepEqual(importCase(wrapped), { date: "2027-01-10", data });
+  assert.deepEqual(importCase(JSON.stringify(data)), { date: null, data });
+  assert.deepEqual(importCase(JSON.stringify({ ...data, decoyMotives: ["D1", "M", "D2", "D3"] })).data.decoyMotives, ["D1", "D2"]);
+});
+
+test("an unreadable paste says what is wrong", () => {
+  assert.throws(() => importCase("no json here"), /isn't valid JSON/);
+  assert.throws(() => importCase('{"title": "cut off'), /isn't valid JSON/);
+  const { motive, ...rest } = playable();
+  assert.throws(() => importCase(JSON.stringify(rest)), /Missing or wrong: motive\./);
 });
 
 test("a week ends on its Sunday", () => {

@@ -119,6 +119,32 @@ export function parseCaseData(json: string): CaseData {
   return CaseSchema.parse({ decoyMotives: [], contradictions: [], weeklyClue: "", ...JSON.parse(json) });
 }
 
+/** AI models sometimes send extra decoys, or repeat the real motive among them. The editor only shows two. */
+export function tidyDecoys(c: CaseData): CaseData {
+  const decoys = new Set(c.decoyMotives.map((m) => m.trim()).filter((m) => m && m !== c.motive.trim()));
+  return { ...c, decoyMotives: Array.from(decoys).slice(0, DECOY_MOTIVES) };
+}
+
+/**
+ * Reads a case pasted into the editor: either the case itself or
+ * { date, data }, with or without a code fence or notes around it.
+ * Throws an Error with a message for the editor when it can't be read.
+ */
+export function importCase(text: string): { date: string | null; data: CaseData } {
+  let json: any;
+  try {
+    json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  } catch {
+    throw new Error("That isn't valid JSON. Paste one whole case, from its first { to its last }.");
+  }
+  const parsed = CaseSchema.safeParse(json.data ?? json);
+  if (!parsed.success) {
+    const fields = Array.from(new Set(parsed.error.issues.map((i) => i.path.join(".") || "case")));
+    throw new Error(`Missing or wrong: ${fields.slice(0, 5).join(", ")}${fields.length > 5 ? ` and ${fields.length - 5} more` : ""}.`);
+  }
+  return { date: typeof json.date === "string" ? json.date : null, data: tidyDecoys(parsed.data) };
+}
+
 // ── What the player is allowed to see before accusing ──────────────────────
 export interface PublicCase {
   date: string;
