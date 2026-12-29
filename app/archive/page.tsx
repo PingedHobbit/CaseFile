@@ -29,16 +29,16 @@ export default function ArchivePage() {
         <Link href="/" className="font-type text-2xl tracking-wide text-paper">CASE FILE</Link>
         <Link href="/" className="text-sm text-paper/60 hover:text-paper">Today&rsquo;s case</Link>
       </header>
-      <h1 className="font-type text-3xl">Past cases</h1>
+      <h1 className="font-type text-3xl">Cold cases</h1>
       <p className="mt-1 text-sm text-paper/60">Play any you missed. They don&rsquo;t count towards your stats or streak.</p>
 
-      {failed && <p className="mt-6">Couldn&rsquo;t open the archive. Refresh to try again.</p>}
-      {rows?.length === 0 && <p className="mt-6 text-paper/80">No past cases yet. Come back tomorrow.</p>}
+      {failed && <p className="mt-6">Couldn&rsquo;t open the cold cases. Refresh to try again.</p>}
+      {rows?.length === 0 && <p className="mt-6 text-paper/80">No cold cases yet. Come back tomorrow.</p>}
       {rows && rows.length > 0 && (
         <ul className="mt-6 divide-y divide-paper-line overflow-hidden rounded-sm bg-paper text-ink">
           {rows.map((r) => {
             const { verdict, pending, revealed } = loadPlayState(r.date);
-            const status = verdict ? (verdict.correct ? "Solved" : "Cold case") : pending || revealed.length ? "In progress" : "";
+            const status = verdict ? (verdict.correct ? "Solved" : "Unsolved") : pending || revealed.length ? "In progress" : "";
             return (
               <li key={r.date}>
                 <Link href={`/case/${r.date}`} className="flex items-baseline gap-4 px-4 py-3 hover:bg-paper-dim">

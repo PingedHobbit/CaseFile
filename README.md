@@ -6,7 +6,7 @@ A daily mystery game. Each day there is one small case with three suspects and a
 - **Lies:** players can match a line in a statement to a lead that disproves it, with two wrong guesses allowed.
 - **Notebook:** suspects can be marked suspicious or cleared.
 - **After the verdict:** how everyone else did, and a breakdown of how many leads the player usually needs.
-- **Archive:** `/archive` lists past cases. They don't affect stats or streaks.
+- **Cold cases:** `/archive` lists cases from earlier days. They don't affect stats or streaks.
 - **Challenge a friend:** a finished case can be shared as a link. The friend plays it, then sees both results side by side and can send theirs back.
 - **Career:** `/career` shows the player's rank and badges, earned from daily cases only. Ranks and badges are defined in `lib/career.ts`.
 - **Installable:** players can add the game to their home screen. It still needs a connection to load a case.

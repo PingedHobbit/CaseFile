@@ -242,7 +242,7 @@ export function Game({ date: archiveDate }: { date?: string }) {
           <p className="font-type text-2xl">{archiveDate ? "That case isn't on file." : "No case on file today."}</p>
           <p className="mt-2 text-ink-soft">
             {archiveDate ? "" : "The detectives are off duty. "}
-            <Link href="/archive" className="underline underline-offset-4 hover:text-ink">Browse past cases</Link>
+            <Link href="/archive" className="underline underline-offset-4 hover:text-ink">Browse cold cases</Link>
           </p>
         </div>
       </Shell>
@@ -466,7 +466,7 @@ function Shell({ children, onHelp, number }: { children: React.ReactNode; onHelp
           <Link
             href="/archive"
             className="rounded-full p-2 text-paper/60 transition-colors hover:bg-desk-raised hover:text-paper"
-            aria-label="Past cases"
+            aria-label="Cold cases"
           >
             <Archive className="h-5 w-5" />
           </Link>

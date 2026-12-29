@@ -48,7 +48,7 @@ function Career({ stats }: { stats: Stats }) {
           ))}
         </ol>
         <p className="mt-4 text-sm leading-6 text-ink-soft">
-          Solve a daily case with one lead for 4 points, two for 3, three for 2 or four for 1. Past cases don&rsquo;t count.
+          Solve a daily case with one lead for 4 points, two for 3, three for 2 or four for 1. Cold cases don&rsquo;t count.
         </p>
       </section>
 

@@ -132,8 +132,8 @@ export function VerdictPanel({ data, verdict, play, isDaily, suspectName }: Prop
         <Link href="/career" className="underline underline-offset-2 hover:text-ink">Your career</Link>
       </p>
       <p className="mt-1 text-xs text-ink-faint">
-        {isDaily ? "A new case opens at midnight. " : "Past cases don't count towards your stats or streak. "}
-        <Link href="/archive" className="underline underline-offset-2 hover:text-ink">Past cases</Link>
+        {isDaily ? "A new case opens at midnight. " : "Cold cases don't count towards your stats or streak. "}
+        <Link href="/archive" className="underline underline-offset-2 hover:text-ink">Cold cases</Link>
       </p>
     </motion.section>
   );

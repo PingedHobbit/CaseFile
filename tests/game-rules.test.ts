@@ -83,7 +83,7 @@ test("the wrong motive costs one rank", () => {
   assert.equal(rating(true, 1, false), "Sharp-eyed");
   assert.equal(rating(true, 4, false), "Case closed");
   assert.equal(rating(true, 2), "Sharp-eyed"); // cases without a motive question
-  assert.equal(rating(false, 1), "Cold case");
+  assert.equal(rating(false, 1), "Unsolved");
 });
 
 test("cases and progress saved before these features still load", () => {

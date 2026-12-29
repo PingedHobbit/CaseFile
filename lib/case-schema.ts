@@ -63,7 +63,7 @@ const RATINGS = ["Mastermind", "Sharp-eyed", "Solid work", "Case closed"];
 
 /** Fewer leads rate higher; naming the wrong motive drops one rank. */
 export function rating(correct: boolean, leadsUsed: number, motiveCorrect?: boolean | null): string {
-  if (!correct) return "Cold case";
+  if (!correct) return "Unsolved";
   const rank = leadsUsed - 1 + (motiveCorrect === false ? 1 : 0);
   return RATINGS[Math.min(Math.max(rank, 0), RATINGS.length - 1)];
 }

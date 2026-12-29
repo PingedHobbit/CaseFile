@@ -64,7 +64,7 @@ export default function AdminDashboard() {
 
       {past.length > 0 && (
         <>
-          <h2 className="mb-2 mt-8 font-mono text-xs uppercase tracking-[0.15em] text-manila">Closed cases</h2>
+          <h2 className="mb-2 mt-8 font-mono text-xs uppercase tracking-[0.15em] text-manila">Cold cases</h2>
           <ul className="divide-y divide-paper-line overflow-hidden rounded-sm bg-paper/90 text-ink">
             {past.map((r) => (
               <CaseRow key={r.scheduledDate} date={r.scheduledDate} row={r} isToday={false} />
