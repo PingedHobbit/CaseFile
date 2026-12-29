@@ -6,7 +6,7 @@ import { isDateString } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/admin/cases            → list (date, title, theme, published)
+// GET /api/admin/cases            → list (date, title, theme, published, how players did)
 // GET /api/admin/cases?date=…     → one case with full data
 export async function GET(req: NextRequest) {
   const denied = await requireAdmin();
@@ -19,11 +19,31 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ...row, data: parseCaseData(row.data) });
   }
 
-  const rows = await prisma.case.findMany({
-    orderBy: { scheduledDate: "asc" },
-    select: { scheduledDate: true, title: true, theme: true, isPublished: true, updatedAt: true },
-  });
-  return NextResponse.json(rows);
+  const [rows, results] = await Promise.all([
+    prisma.case.findMany({
+      orderBy: { scheduledDate: "asc" },
+      select: { scheduledDate: true, title: true, theme: true, isPublished: true, data: true },
+    }),
+    prisma.result.groupBy({
+      by: ["date", "suspectId"],
+      _count: { _all: true, leadsUsed: true },
+      _sum: { leadsUsed: true },
+    }),
+  ]);
+  return NextResponse.json(
+    rows.map(({ data, ...row }) => {
+      const { culpritId } = JSON.parse(data);
+      const mine = results.filter((r) => r.date === row.scheduledDate);
+      const total = (f: (r: (typeof mine)[number]) => number) => mine.reduce((sum, r) => sum + f(r), 0);
+      const counted = total((r) => r._count.leadsUsed);
+      return {
+        ...row,
+        plays: total((r) => r._count._all),
+        solved: total((r) => (r.suspectId === culpritId ? r._count._all : 0)),
+        avgLeads: counted ? total((r) => r._sum.leadsUsed ?? 0) / counted : null,
+      };
+    })
+  );
 }
 
 // PUT /api/admin/cases { date, data, isPublished } → create or update

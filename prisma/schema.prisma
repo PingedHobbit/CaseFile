@@ -26,6 +26,7 @@ model Result {
   playId    String   @id
   date      String   // Case.scheduledDate
   suspectId String
+  leadsUsed Int? // null on plays from before this was recorded
   createdAt DateTime @default(now())
 
   @@index([date])

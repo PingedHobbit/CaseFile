@@ -12,7 +12,7 @@ export function MotivePanel({ suspect, motives, disabled, onPick }: Props) {
     <section className="rounded-sm bg-paper px-5 py-6 text-ink shadow-2xl sm:px-8">
       <h2 className="font-type text-2xl leading-tight">Right suspect. Why did they do it?</h2>
       <p className="mt-1 text-sm text-ink-soft">
-        {suspect} is caught. Pick the motive to close the case. The wrong one costs you a rank.
+        {suspect} is caught. Pick the motive to close the case. The wrong one lowers your rating.
       </p>
       <div className="mt-4 space-y-2">
         {motives.map((m) => (

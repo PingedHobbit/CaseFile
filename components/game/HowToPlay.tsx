@@ -31,7 +31,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <li><b className="text-ink">Read the briefing.</b> A new small mystery every day, with three suspects.</li>
           <li><b className="text-ink">Follow up to {ACTIONS_PER_DAY} leads.</b> Question people, examine evidence and visit places. Choose carefully: you can&rsquo;t follow them all.</li>
           <li><b className="text-ink">Catch them lying.</b> Tap a line in a statement and match it to the lead that disproves it. Two wrong guesses and you&rsquo;re done. Innocent people lie too.</li>
-          <li><b className="text-ink">Make one accusation.</b> Get it right and you&rsquo;ll be asked why they did it. Fewer leads earn a better rating; the wrong motive costs a rank.</li>
+          <li><b className="text-ink">Make one accusation.</b> Get it right and you&rsquo;ll be asked why they did it. Fewer leads earn a better rating; the wrong motive lowers it.</li>
           <li><b className="text-ink">Follow the week.</b> Some cases leave a loose thread that helps with Sunday&rsquo;s mystery.</li>
         </ol>
         <p className="mt-4 font-mono text-xs text-ink-faint">Mastermind · Sharp-eyed · Solid work · Case closed</p>

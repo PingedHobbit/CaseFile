@@ -11,6 +11,10 @@ interface Row {
   title: string;
   theme: string;
   isPublished: boolean;
+  plays: number;
+  solved: number;
+  /** Null until a play records its leads. */
+  avgLeads: number | null;
 }
 
 const DAYS_AHEAD = 21;
@@ -76,7 +80,7 @@ function CaseRow({ date, row, isToday }: { date: string; row?: Row; isToday: boo
   const label = new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   return (
     <li>
-      <Link href={`/admin/case/${date}`} className="flex items-center gap-4 px-4 py-3 hover:bg-paper-dim">
+      <Link href={`/admin/case/${date}`} className="flex flex-wrap items-center gap-x-4 px-4 py-3 hover:bg-paper-dim">
         <span className="w-24 shrink-0 font-mono text-xs text-ink-faint">
           {label}
           {isToday && <span className="block text-stamp">Today</span>}
@@ -92,6 +96,12 @@ function CaseRow({ date, row, isToday }: { date: string; row?: Row; isToday: boo
             <span className={`shrink-0 rounded-sm px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${row.isPublished ? "bg-solved/15 text-solved" : "bg-manila/40 text-ink-soft"}`}>
               {row.isPublished ? "Published" : "Draft"}
             </span>
+            {row.plays > 0 && (
+              <span className="mt-1 basis-full text-sm text-ink-soft sm:mt-0 sm:pl-44">
+                {row.plays} played · {Math.round((row.solved / row.plays) * 100)}% solved
+                {row.avgLeads !== null && ` · ${row.avgLeads.toFixed(1)} leads on average`}
+              </span>
+            )}
           </>
         ) : (
           <span className="flex flex-1 items-center gap-1.5 text-sm text-ink-faint">

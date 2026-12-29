@@ -3,20 +3,24 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Check, Share2 } from "lucide-react";
+import { BadgeCheck, Check, Share2 } from "lucide-react";
 import { ACTIONS_PER_DAY, rating, type PublicCase } from "@/lib/case-schema";
-import { loadStats, type Verdict } from "@/lib/storage";
+import { careerRank } from "@/lib/career";
+import { loadStats, type PlayState, type Verdict } from "@/lib/storage";
+import { shareText } from "@/lib/share";
+import { ChallengePanel } from "./ChallengePanel";
 
 interface Props {
   data: PublicCase;
   verdict: Verdict;
-  leadsUsed: number;
-  liesCaught: number;
+  play: PlayState;
   isDaily: boolean;
   suspectName: Record<string, string>;
 }
 
-export function VerdictPanel({ data, verdict, leadsUsed, liesCaught, isDaily, suspectName }: Props) {
+export function VerdictPanel({ data, verdict, play, isDaily, suspectName }: Props) {
+  const leadsUsed = play.revealed.length;
+  const liesCaught = play.caught.length;
   const [copied, setCopied] = useState(false);
   const [crowd, setCrowd] = useState<Record<string, number> | null>(null);
   const s = loadStats();
@@ -33,15 +37,10 @@ export function VerdictPanel({ data, verdict, leadsUsed, liesCaught, isDaily, su
   const share = async () => {
     const pips = "🔎".repeat(leadsUsed) + "⬛".repeat(ACTIONS_PER_DAY - leadsUsed);
     const text = `Case File No. ${String(data.number).padStart(3, "0")} 🗂️\n${pips} ${verdict.correct ? "✅" : "❌"} ${title}${verdict.motiveCorrect ? " · 🎭 motive" : ""}${liesCaught ? ` · 🤥 ${liesCaught}/${lies} lies` : ""}\n${window.location.origin}`;
-    try {
-      if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) {
-        await navigator.share({ text });
-      } else {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {}
+    if ((await shareText(text)) === "copied") {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (
@@ -67,7 +66,7 @@ export function VerdictPanel({ data, verdict, leadsUsed, liesCaught, isDaily, su
           ? `You named ${suspectName[verdict.culpritId]} using ${leadsUsed} of ${ACTIONS_PER_DAY} leads.`
           : `You accused ${suspectName[verdict.suspectId]}. It was ${suspectName[verdict.culpritId]}.`}
         {verdict.motiveCorrect === true && " You got the motive too."}
-        {verdict.motiveCorrect === false && " The wrong motive cost you a rank."}
+        {verdict.motiveCorrect === false && " The wrong motive lowered your rating."}
         {lies > 0 && ` You caught ${liesCaught} of ${lies} ${lies === 1 ? "lie" : "lies"}.`}
       </p>
 
@@ -87,6 +86,18 @@ export function VerdictPanel({ data, verdict, leadsUsed, liesCaught, isDaily, su
           </p>
         )}
       </div>
+
+      {play.news.length > 0 && (
+        <ul className="mt-5 space-y-1 rounded-sm bg-solved/10 px-3 py-2.5 text-[15px] font-medium text-solved">
+          {play.news.map((n) => (
+            <li key={n} className="flex items-center gap-2">
+              <BadgeCheck className="h-4 w-4 shrink-0" /> {n}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <ChallengePanel data={data} verdict={verdict} play={play} />
 
       {crowd && <Crowd crowd={crowd} verdict={verdict} suspectName={suspectName} />}
 
@@ -117,6 +128,10 @@ export function VerdictPanel({ data, verdict, leadsUsed, liesCaught, isDaily, su
         </div>
       )}
       <p className="mt-4 text-xs text-ink-faint">
+        You&rsquo;re a {careerRank(s).rank.name}.{" "}
+        <Link href="/career" className="underline underline-offset-2 hover:text-ink">Your career</Link>
+      </p>
+      <p className="mt-1 text-xs text-ink-faint">
         {isDaily ? "A new case opens at midnight. " : "Past cases don't count towards your stats or streak. "}
         <Link href="/archive" className="underline underline-offset-2 hover:text-ink">Past cases</Link>
       </p>

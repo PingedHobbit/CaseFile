@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { loadPlayableCase } from "@/lib/cases";
+import { ACTIONS_PER_DAY } from "@/lib/case-schema";
 
-// POST /api/case/accuse { date, suspectId, playId, motive? }
+// POST /api/case/accuse { date, suspectId, playId, leadsUsed, motive? }
 // A wrong accusation returns the full solution. A right one first returns the
 // motive options, then the full solution once called again with a motive.
 export async function POST(req: NextRequest) {
@@ -16,10 +17,12 @@ export async function POST(req: NextRequest) {
 
   // shortcut: no rate limit, so a script could skew the crowd results; add one if the numbers look wrong.
   if (typeof body.playId === "string" && /^[0-9a-f]{32}$/.test(body.playId)) {
+    const n = body.leadsUsed;
+    const leadsUsed = Number.isInteger(n) && n >= 1 && n <= ACTIONS_PER_DAY ? n : null;
     await prisma.result
       .upsert({
         where: { playId: body.playId },
-        create: { playId: body.playId, date: body.date, suspectId: body.suspectId },
+        create: { playId: body.playId, date: body.date, suspectId: body.suspectId, leadsUsed },
         update: {}, // the first accusation stands
       })
       .catch((e) => console.error("Could not record result", e)); // never block the verdict

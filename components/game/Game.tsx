@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence } from "framer-motion";
-import { Archive, ArrowDown, Gavel, HelpCircle, Loader2 } from "lucide-react";
+import { Archive, ArrowDown, BadgeCheck, Gavel, HelpCircle, Loader2 } from "lucide-react";
 import { ACTIONS_PER_DAY, MAX_MISSES, type PublicCase } from "@/lib/case-schema";
 import { addDays, getLocalDateString } from "@/lib/utils";
-import { EMPTY_PLAY, loadPlayState, newPlayId, recordResult, savePlayState, type Mark, type PlayState } from "@/lib/storage";
+import { careerNews } from "@/lib/career";
+import { fromChallengeHash } from "@/lib/challenge";
+import { EMPTY_PLAY, loadPlayState, loadStats, newPlayId, recordResult, recordVerdict, savePlayState, type Mark, type PlayState } from "@/lib/storage";
 import { SuspectCard } from "./SuspectCard";
 import { LeadBoard } from "./LeadBoard";
 import { VerdictPanel } from "./VerdictPanel";
@@ -14,7 +16,7 @@ import { HowToPlay } from "./HowToPlay";
 import { MotivePanel } from "./MotivePanel";
 import { WeekClues } from "./WeekClues";
 
-type LoadState = { status: "loading" } | { status: "missing" } | { status: "ready"; data: PublicCase };
+type LoadState = { status: "loading" } | { status: "missing" } | { status: "early" } | { status: "ready"; data: PublicCase };
 
 async function post(path: string, body: object) {
   const r = await fetch(path, {
@@ -47,11 +49,21 @@ export function Game({ date: archiveDate }: { date?: string }) {
     const today = getLocalDateString();
     const date = archiveDate ?? today;
     setIsDaily(date === today);
+    // A friend further east can share a case before it opens here. Playing it early would miss the streak.
+    if (date > today) return setLoad({ status: "early" });
+    const rival = fromChallengeHash(window.location.hash);
     fetch(`/api/case/today?date=${date}`)
       .then(async (r) => {
         if (!r.ok) return setLoad({ status: "missing" });
         const data = (await r.json()) as PublicCase;
-        setPlay(loadPlayState(date));
+        let saved = loadPlayState(date);
+        if (rival && rival.id !== saved.playId?.slice(0, 8)) {
+          saved = { ...saved, rivals: [...saved.rivals.filter((r) => r.id !== rival.id), rival] };
+          savePlayState(date, saved);
+        }
+        // Saved now, so keep it out of the address bar in case the player shares that.
+        if (rival) window.history.replaceState(null, "", window.location.pathname);
+        setPlay(saved);
         setLoad({ status: "ready", data });
         if (!localStorage.getItem("casefile:seen-help")) {
           setShowHelp(true);
@@ -66,6 +78,13 @@ export function Game({ date: archiveDate }: { date?: string }) {
   const finished = play.verdict !== null || play.pending !== null;
   const canChallenge =
     !!data?.hasContradictions && !finished && !accusing && play.revealed.length > 0 && play.misses < MAX_MISSES;
+
+  // A challenge link opened in a tab already on this case only changes the hash, so load it properly.
+  useEffect(() => {
+    const onHash = () => fromChallengeHash(window.location.hash) && window.location.reload();
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   // Do any leads sit out of sight behind the sticky bar?
   useEffect(() => {
@@ -121,11 +140,15 @@ export function Game({ date: archiveDate }: { date?: string }) {
     try {
       const playId = play.playId ?? newPlayId();
       update(() => ({ playId })); // saved first, so a retry isn't counted twice
-      const v = await post("/api/case/accuse", { date: data.date, suspectId: chosen, playId });
+      const v = await post("/api/case/accuse", { date: data.date, suspectId: chosen, playId, leadsUsed: play.revealed.length });
+      const before = loadStats();
       if (isDaily) recordResult(data.date, v.correct, play.revealed.length, addDays(data.date, -1));
-      update(() =>
-        v.motives ? { pending: { suspectId: chosen, motives: v.motives } } : { verdict: { suspectId: chosen, ...v } }
-      );
+      if (isDaily && !v.motives) recordVerdict(data.date, v, play.caught.length);
+      const news = careerNews(before, loadStats());
+      update(() => ({
+        news,
+        ...(v.motives ? { pending: { suspectId: chosen, motives: v.motives } } : { verdict: { suspectId: chosen, ...v } }),
+      }));
       setAccusing(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
@@ -141,8 +164,11 @@ export function Game({ date: archiveDate }: { date?: string }) {
     setError("");
     try {
       const { suspectId } = play.pending;
-      const v = await post("/api/case/accuse", { date: data.date, suspectId, playId: play.playId, motive });
-      update(() => ({ pending: null, verdict: { suspectId, ...v } }));
+      const v = await post("/api/case/accuse", { date: data.date, suspectId, playId: play.playId, leadsUsed: play.revealed.length, motive });
+      const before = loadStats();
+      if (isDaily) recordVerdict(data.date, v, play.caught.length);
+      const news = careerNews(before, loadStats());
+      update((p) => ({ pending: null, verdict: { suspectId, ...v }, news: [...p.news, ...news] }));
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setError("That didn't go through. Try again.");
@@ -195,6 +221,20 @@ export function Game({ date: archiveDate }: { date?: string }) {
     );
   }
 
+  if (load.status === "early") {
+    return (
+      <Shell onHelp={() => setShowHelp(true)}>
+        <div className="rounded-sm bg-paper p-8 text-center text-ink shadow-xl">
+          <p className="font-type text-2xl">This case hasn&rsquo;t opened yet.</p>
+          <p className="mt-2 text-ink-soft">
+            It opens at midnight where you are. Use the same link then, or{" "}
+            <Link href="/" className="underline underline-offset-4 hover:text-ink">play today&rsquo;s case</Link>.
+          </p>
+        </div>
+      </Shell>
+    );
+  }
+
   if (load.status === "missing" || !data) {
     return (
       <Shell onHelp={() => setShowHelp(true)}>
@@ -216,8 +256,7 @@ export function Game({ date: archiveDate }: { date?: string }) {
         <VerdictPanel
           data={data}
           verdict={play.verdict}
-          leadsUsed={play.revealed.length}
-          liesCaught={play.caught.length}
+          play={play}
           isDaily={isDaily}
           suspectName={suspectName}
         />
@@ -229,6 +268,12 @@ export function Game({ date: archiveDate }: { date?: string }) {
           disabled={submitting}
           onPick={nameMotive}
         />
+      )}
+
+      {!play.verdict && play.rivals.length > 0 && (
+        <p className="mb-10 rounded-sm border border-manila/40 px-4 py-3 text-sm text-paper/85">
+          {rivalNames(play.rivals)} challenged you to this case. Close it to see how you compare.
+        </p>
       )}
 
       {/* The folder: briefing */}
@@ -394,6 +439,12 @@ export function Game({ date: archiveDate }: { date?: string }) {
   );
 }
 
+function rivalNames(rivals: PlayState["rivals"]): string {
+  const [first, ...others] = rivals.map((r) => r.name || "A friend");
+  if (others.length === 0) return first;
+  return others.length === 1 ? `${first} and ${others[0].replace(/^A /, "a ")}` : `${first} and ${others.length} others`;
+}
+
 function Shell({ children, onHelp, number }: { children: React.ReactNode; onHelp: () => void; number?: number }) {
   return (
     <main className="mx-auto max-w-3xl px-4 pb-6">
@@ -405,6 +456,13 @@ function Shell({ children, onHelp, number }: { children: React.ReactNode; onHelp
           )}
         </div>
         <div className="flex">
+          <Link
+            href="/career"
+            className="rounded-full p-2 text-paper/60 transition-colors hover:bg-desk-raised hover:text-paper"
+            aria-label="Your career"
+          >
+            <BadgeCheck className="h-5 w-5" />
+          </Link>
           <Link
             href="/archive"
             className="rounded-full p-2 text-paper/60 transition-colors hover:bg-desk-raised hover:text-paper"

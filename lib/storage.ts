@@ -1,4 +1,6 @@
 import type { Contradiction } from "@/lib/case-schema";
+import type { Score } from "@/lib/challenge";
+import { isSunday } from "@/lib/utils";
 
 export interface RevealedLead {
   leadId: string;
@@ -31,6 +33,10 @@ export interface PlayState {
   /** Right suspect named, motive still to choose. */
   pending: { suspectId: string; motives: string[] } | null;
   playId: string | null;
+  /** Friends' results for this case, from challenge links. */
+  rivals: Score[];
+  /** Promotions and badges this case earned. */
+  news: string[];
 }
 
 export const EMPTY_PLAY: PlayState = {
@@ -41,6 +47,8 @@ export const EMPTY_PLAY: PlayState = {
   misses: 0,
   pending: null,
   playId: null,
+  rivals: [],
+  news: [],
 };
 
 /** randomUUID needs HTTPS; this also works over plain http on a LAN. */
@@ -56,6 +64,13 @@ export interface Stats {
   lastPlayedDate: string | null;
   /** Solves by number of leads used (index 1-4); index 0 unused. */
   byLeads: number[];
+  /** Cases with the right motive named. */
+  motives: number;
+  /** Cases with every lie caught. */
+  allLies: number;
+  /** Sunday cases solved. */
+  sundays: number;
+  lastVerdictDate: string | null;
 }
 
 const stateKey = (date: string) => `casefile:${date}`;
@@ -74,12 +89,28 @@ export function savePlayState(date: string, s: PlayState) {
 }
 
 export function loadStats(): Stats {
+  const empty: Stats = {
+    played: 0,
+    solved: 0,
+    streak: 0,
+    maxStreak: 0,
+    lastPlayedDate: null,
+    byLeads: [0, 0, 0, 0, 0],
+    motives: 0,
+    allLies: 0,
+    sundays: 0,
+    lastVerdictDate: null,
+  };
   try {
     const raw = localStorage.getItem(STATS_KEY);
-    if (raw) return JSON.parse(raw) as Stats;
+    if (raw) return { ...empty, ...JSON.parse(raw) }; // stats saved before the career existed lack its fields
   } catch {}
-  return { played: 0, solved: 0, streak: 0, maxStreak: 0, lastPlayedDate: null, byLeads: [0, 0, 0, 0, 0] };
+  return empty;
 }
+
+const NAME_KEY = "casefile:name";
+export const loadName = () => localStorage.getItem(NAME_KEY) ?? "";
+export const saveName = (name: string) => localStorage.setItem(NAME_KEY, name);
 
 /** Records a finished case. A streak continues only across consecutive days. */
 export function recordResult(date: string, correct: boolean, leadsUsed: number, previousDate: string): Stats {
@@ -95,6 +126,19 @@ export function recordResult(date: string, correct: boolean, leadsUsed: number, 
     s.streak = 0;
   }
   s.lastPlayedDate = date;
+  localStorage.setItem(STATS_KEY, JSON.stringify(s));
+  return s;
+}
+
+/** Counts towards badges, once the motive is settled. Separate from recordResult, which runs at the accusation. */
+export function recordVerdict(date: string, verdict: Verdict, liesCaught: number): Stats {
+  const s = loadStats();
+  if (s.lastVerdictDate === date) return s; // already counted
+  const lies = verdict.contradictions?.length ?? 0;
+  if (verdict.motiveCorrect) s.motives += 1;
+  if (lies > 0 && liesCaught >= lies) s.allLies += 1;
+  if (verdict.correct && isSunday(date)) s.sundays += 1;
+  s.lastVerdictDate = date;
   localStorage.setItem(STATS_KEY, JSON.stringify(s));
   return s;
 }

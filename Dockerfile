@@ -38,6 +38,7 @@ RUN mkdir -p /data && chown nextjs:nodejs /data
 # Standalone output + static assets
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
 
 # Prisma schema + CLI + client + seed database
 COPY --from=builder /app/prisma ./prisma
