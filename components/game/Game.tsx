@@ -6,6 +6,7 @@ import { AnimatePresence } from "framer-motion";
 import { Archive, ArrowDown, BadgeCheck, Gavel, HelpCircle, Loader2 } from "lucide-react";
 import { ACTIONS_PER_DAY, MAX_MISSES, type PublicCase } from "@/lib/case-schema";
 import { addDays, getLocalDateString } from "@/lib/utils";
+import { countPlay, countVisit } from "@/lib/visits";
 import { careerNews } from "@/lib/career";
 import { fromChallengeHash } from "@/lib/challenge";
 import { EMPTY_PLAY, loadPlayState, loadStats, newPlayId, recordResult, recordVerdict, savePlayState, type Mark, type PlayState } from "@/lib/storage";
@@ -49,6 +50,7 @@ export function Game({ date: archiveDate }: { date?: string }) {
     const today = getLocalDateString();
     const date = archiveDate ?? today;
     setIsDaily(date === today);
+    countVisit(window.location, document.referrer);
     // A friend further east can share a case before it opens here. Playing it early would miss the streak.
     if (date > today) return setLoad({ status: "early" });
     const rival = fromChallengeHash(window.location.hash);
@@ -61,8 +63,8 @@ export function Game({ date: archiveDate }: { date?: string }) {
           saved = { ...saved, rivals: [...saved.rivals.filter((r) => r.id !== rival.id), rival] };
           savePlayState(date, saved);
         }
-        // Saved now, so keep it out of the address bar in case the player shares that.
-        if (rival) window.history.replaceState(null, "", window.location.pathname);
+        // Both are saved now, so keep them out of the address bar in case the player shares that.
+        if (rival || window.location.search) window.history.replaceState(null, "", window.location.pathname);
         setPlay(saved);
         setLoad({ status: "ready", data });
         if (!localStorage.getItem("casefile:seen-help")) {
@@ -126,6 +128,7 @@ export function Game({ date: archiveDate }: { date?: string }) {
     try {
       const { result } = await post("/api/case/lead", { date: data.date, leadId });
       update((p) => ({ revealed: [...p.revealed, { leadId, result }] }));
+      countPlay("started");
     } catch {
       setError("That lead went cold. Check your connection and try again.");
     } finally {
@@ -141,6 +144,7 @@ export function Game({ date: archiveDate }: { date?: string }) {
       const playId = play.playId ?? newPlayId();
       update(() => ({ playId })); // saved first, so a retry isn't counted twice
       const v = await post("/api/case/accuse", { date: data.date, suspectId: chosen, playId, leadsUsed: play.revealed.length });
+      countPlay("finished");
       const before = loadStats();
       if (isDaily) recordResult(data.date, v.correct, play.revealed.length, addDays(data.date, -1));
       if (isDaily && !v.motives) recordVerdict(data.date, v, play.caught.length);

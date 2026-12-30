@@ -35,6 +35,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <li><b className="text-ink">Follow the week.</b> Some cases leave a loose thread that helps with Sunday&rsquo;s mystery.</li>
         </ol>
         <p className="mt-4 font-mono text-xs text-ink-faint">Mastermind · Sharp-eyed · Solid work · Case closed</p>
+        <p className="mt-2 text-xs text-ink-faint">We count visits to see how the game is doing. The counts are anonymous and never shared.</p>
         <button onClick={onClose} className="mt-6 w-full rounded-sm bg-ink py-3 font-medium text-paper hover:bg-ink-soft">
           Open today&rsquo;s case
         </button>

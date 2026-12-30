@@ -55,6 +55,7 @@ The container refuses to start without `JWT_SECRET` and `ADMIN_PASSWORD`. It lis
 - **The answer never reaches the browser before you accuse.** `GET /api/case/today` returns lead labels only. `POST /api/case/lead` reveals one lead's result, and `POST /api/case/accuse` returns the verdict and the solution. Like ChronoCast's guess limit, the four-lead limit is enforced in the browser.
 - **Progress and stats** are kept in localStorage, keyed by the player's local date.
 - **Crowd results** are stored in `Result`, one row per finished play, under a random id that is new for every case. It also holds how many leads were used. Nothing identifies the player. The admin case list shows plays, the share who solved it and average leads for each case.
+- **Visit counts** are daily totals in `VisitCount`, shown at `/admin/visits`. The browser remembers where it first came from and what it has already counted that day, and the server only adds one to a total. No visitor id is created. Tag links with `?from=name`, e.g. `?from=instagram`.
 - **Challenge links** (`/case/<date>#vs=…`) carry the sender's result and optional name after the `#`, so neither reaches the server. A determined player could forge one.
 - **Icons and the link preview image** are in `public/`. Preview addresses use the host of each request, so the tunnel hostname needs no setting.
 - **Case numbers** count from `NEXT_PUBLIC_LAUNCH_DATE`.

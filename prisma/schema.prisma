@@ -31,3 +31,13 @@ model Result {
 
   @@index([date])
 }
+
+// Daily visit totals. Only sums are stored, so there is nothing about any one visitor.
+model VisitCount {
+  date   String // YYYY-MM-DD, the player's local date
+  source String // where the browser first came from, e.g. "instagram"
+  event  String // new, returning, started or finished
+  count  Int
+
+  @@id([date, source, event])
+}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Plus } from "lucide-react";
+import { BarChart3, LogOut, Plus } from "lucide-react";
 import { addDays, getCaseNumber, getLocalDateString, isSunday } from "@/lib/utils";
 
 interface Row {
@@ -50,9 +50,14 @@ export default function AdminDashboard() {
             {rows === null ? "Loading…" : gaps === 0 ? `Every day for the next ${DAYS_AHEAD} days has a published case.` : `${gaps} of the next ${DAYS_AHEAD} days need a published case.`}
           </p>
         </div>
-        <button onClick={logout} className="flex items-center gap-1.5 text-sm text-paper/60 hover:text-paper">
-          <LogOut className="h-4 w-4" /> Sign out
-        </button>
+        <div className="flex shrink-0 flex-col items-start gap-3 sm:flex-row sm:gap-5">
+          <Link href="/admin/visits" className="flex items-center gap-1.5 text-sm text-paper/60 hover:text-paper">
+            <BarChart3 className="h-4 w-4" /> Visitors
+          </Link>
+          <button onClick={logout} className="flex items-center gap-1.5 text-sm text-paper/60 hover:text-paper">
+            <LogOut className="h-4 w-4" /> Sign out
+          </button>
+        </div>
       </header>
 
       <h2 className="mb-2 mt-8 font-mono text-xs uppercase tracking-[0.15em] text-manila">Next {DAYS_AHEAD} days</h2>

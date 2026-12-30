@@ -36,7 +36,7 @@ export function VerdictPanel({ data, verdict, play, isDaily, suspectName }: Prop
 
   const share = async () => {
     const pips = "🔎".repeat(leadsUsed) + "⬛".repeat(ACTIONS_PER_DAY - leadsUsed);
-    const text = `Case File No. ${String(data.number).padStart(3, "0")} 🗂️\n${pips} ${verdict.correct ? "✅" : "❌"} ${title}${verdict.motiveCorrect ? " · 🎭 motive" : ""}${liesCaught ? ` · 🤥 ${liesCaught}/${lies} lies` : ""}\n${window.location.origin}`;
+    const text = `Case File No. ${String(data.number).padStart(3, "0")} 🗂️\n${pips} ${verdict.correct ? "✅" : "❌"} ${title}${verdict.motiveCorrect ? " · 🎭 motive" : ""}${liesCaught ? ` · 🤥 ${liesCaught}/${lies} lies` : ""}\n${window.location.origin}/?from=share`;
     if ((await shareText(text)) === "copied") {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
